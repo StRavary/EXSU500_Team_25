@@ -1,6 +1,7 @@
 # Model Card, Governance, and Reproducibility Guide
 
 **Repository:** [https://github.com/StRavary/EXSU500_Team_25](https://github.com/StRavary/EXSU500_Team_25)  
+**Live Interactive Interface:** [https://exsu500team25-dmkku34sq7qrvjrhb6iazc.streamlit.app/](https://exsu500team25-dmkku34sq7qrvjrhb6iazc.streamlit.app/)  
 **Course:** EXSU 500: Fundamentals of Artificial Intelligence in Medicine (Fall 2026)  
 **Institution:** Department of Surgery, McGill University | Mila (Quebec AI Institute)
 

@@ -6,7 +6,7 @@
 **Course:** EXSU 500: Fundamentals of Artificial Intelligence in Medicine (Fall 2026)  
 **Institution:** Department of Surgery, McGill University | Mila (Quebec AI Institute)  
 **Repository Access:** Graded academic repository (Read access granted to course staff `@AHooshiar` and teaching assistants)  
-**Interactive Interface:** Local launch via `uv run cardiometabolic-pheno ui` *(ready for zero-PHI Streamlit Community Cloud deployment using `src/project_cluster/app.py` and `deploy_bundle/` — add live public URL here once deployed)*
+**Live Interactive Interface:** [https://exsu500team25-dmkku34sq7qrvjrhb6iazc.streamlit.app/](https://exsu500team25-dmkku34sq7qrvjrhb6iazc.streamlit.app/) *(publicly accessible without login; also runnable locally via `uv run cardiometabolic-pheno ui`)*
 
 > **Research Question:** *Do data-driven cardiometabolic phenotypes discovered in NHANES capture distinct physiological endotypes, or do they primarily reproduce demographic and socioeconomic stratification?*
 
