@@ -21,7 +21,7 @@ import torch
 
 # Load model definitions and training helpers directly from 02_train_and_tune.py
 _SPEC_02 = spec_from_file_location(
-    "mod02", Path("src/project_cluster/02_train_and_tune.py")
+    "mod02", Path(__file__).parent / "02_train_and_tune.py"
 )
 _MOD_02 = module_from_spec(_SPEC_02)
 assert _SPEC_02 is not None and _SPEC_02.loader is not None

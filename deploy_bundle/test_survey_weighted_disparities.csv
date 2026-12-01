@@ -1,0 +1,23 @@
+model,sociodemographic_var,stratum,unweighted_n,cluster_0_unweighted_pct,cluster_0_weighted_pct,cluster_1_unweighted_pct,cluster_1_weighted_pct
+k-Means (k=2),Race_Ethnicity,Mexican American,115,44.35,55.5,55.65,44.5
+k-Means (k=2),Race_Ethnicity,Non-Hispanic Asian,136,66.91,68.6,33.09,31.4
+k-Means (k=2),Race_Ethnicity,Non-Hispanic Black,266,52.63,57.55,47.37,42.45
+k-Means (k=2),Race_Ethnicity,Non-Hispanic White,374,54.28,58.84,45.72,41.16
+k-Means (k=2),Race_Ethnicity,Other Hispanic,106,50.94,60.11,49.06,39.89
+k-Means (k=2),Race_Ethnicity,Other Race - Including Multi-Racial,58,46.55,50.51,53.45,49.49
+k-Means (k=2),Education_Level,9-11th grade (Includes 12th grade with no diploma),110,45.45,58.62,54.55,41.38
+k-Means (k=2),Education_Level,College graduate or above,257,66.15,73.67,33.85,26.33
+k-Means (k=2),Education_Level,High school graduate/GED or equivalent,245,50.61,47.29,49.39,52.71
+k-Means (k=2),Education_Level,Less than 9th grade,79,36.71,38.85,63.29,61.15
+k-Means (k=2),Education_Level,Some college or AA degree,364,53.02,54.13,46.98,45.87
+GMM (k=2),Race_Ethnicity,Mexican American,115,67.83,77.98,32.17,22.02
+GMM (k=2),Race_Ethnicity,Non-Hispanic Asian,136,82.35,86.5,17.65,13.5
+GMM (k=2),Race_Ethnicity,Non-Hispanic Black,266,82.71,85.29,17.29,14.71
+GMM (k=2),Race_Ethnicity,Non-Hispanic White,374,79.68,83.84,20.32,16.16
+GMM (k=2),Race_Ethnicity,Other Hispanic,106,73.58,81.83,26.42,18.17
+GMM (k=2),Race_Ethnicity,Other Race - Including Multi-Racial,58,79.31,81.25,20.69,18.75
+GMM (k=2),Education_Level,9-11th grade (Includes 12th grade with no diploma),110,76.36,87.0,23.64,13.0
+GMM (k=2),Education_Level,College graduate or above,257,89.11,92.05,10.89,7.95
+GMM (k=2),Education_Level,High school graduate/GED or equivalent,245,77.55,76.28,22.45,23.72
+GMM (k=2),Education_Level,Less than 9th grade,79,59.49,59.98,40.51,40.02
+GMM (k=2),Education_Level,Some college or AA degree,364,77.47,82.01,22.53,17.99

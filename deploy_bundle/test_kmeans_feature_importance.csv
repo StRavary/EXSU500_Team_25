@@ -1,0 +1,7 @@
+biomarker,mean_abs_sqdist_margin,mean_signed_margin_C1,mean_signed_margin_C0,centroid_diff_z
+BMI,1.8736,1.4213,-1.4123,1.1956
+HDL_Cholesterol,1.5869,1.2583,-1.0468,-1.0988
+HbA1c_Percent,1.0156,0.6633,-0.6597,0.7986
+Systolic_BP,0.7191,0.2415,-0.2157,0.4395
+Triglycerides,0.7028,0.3595,-0.4506,0.6896
+Total_Cholesterol,0.2245,0.0266,-0.0138,-0.1423

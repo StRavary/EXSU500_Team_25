@@ -1,7 +1,7 @@
 # ==============================================================================
 # SCRIPT: data_curation_pipeline.R
 # ROLE: Data Curation & Metadata Management (CRediT Taxonomy)
-# AUTHOR: [Your Name/Title, Data Lead]
+# AUTHOR: Krisen Jean Julien (Data Lead)
 # SOURCE DATA: CDC NHANES 2017–March 2020 Pre-Pandemic Cycle
 # TARGET FILE: nhanes_phenotype_analytical_matrix.csv / .rds
 # ==============================================================================

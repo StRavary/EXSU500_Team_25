@@ -38,7 +38,11 @@ def main() -> None:
     sub.add_parser(
         "evaluate", help="Run locked held-out test evaluation and FDR disparity tests"
     )
-    sub.add_parser("all", help="Execute the full 4-stage pipeline sequentially")
+    sub.add_parser(
+        "figures",
+        help="Generate static 300-DPI publication figures into figures/",
+    )
+    sub.add_parser("all", help="Execute the full 4-stage pipeline + figure generation")
     sub.add_parser(
         "ui", help="Launch the interactive Streamlit clinical phenotyping dashboard"
     )
@@ -53,12 +57,15 @@ def main() -> None:
         _run_stage("03_stability_and_null.py")
     elif args.command == "evaluate":
         _run_stage("04_evaluate_test_and_disparities.py")
+    elif args.command == "figures":
+        _run_stage("05_generate_figures.py")
     elif args.command == "all":
         for stage in [
             "01_prepare_cohort.py",
             "02_train_and_tune.py",
             "03_stability_and_null.py",
             "04_evaluate_test_and_disparities.py",
+            "05_generate_figures.py",
         ]:
             _run_stage(stage)
     elif args.command == "ui":

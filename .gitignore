@@ -12,6 +12,7 @@ __pycache__/
 dist/
 build/
 .ipynb_checkpoints/
+.pytest_cache/
 
 # R artifacts
 .Rhistory
@@ -29,6 +30,12 @@ data/
 *.ckpt
 *.h5
 
+# Explicitly allow lightweight (<50 KB) aggregate-only public UI deployment bundle
+!deploy_bundle/
+!deploy_bundle/*.csv
+!deploy_bundle/*.json
+!deploy_bundle/*.joblib
+
 # Local backup & temporary files
 README.local.md
 *.bak
@@ -38,5 +45,6 @@ README.local.md
 # IDE & Environment variables
 .vscode/
 .idea/
-.envartifacts/
+.env
+.env.*
 artifacts/

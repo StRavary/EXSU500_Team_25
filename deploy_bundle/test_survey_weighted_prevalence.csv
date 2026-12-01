@@ -1,0 +1,5 @@
+model,cluster,unweighted_n,unweighted_pct,weighted_pct,weighted_se_pct,weighted_ci95_low,weighted_ci95_high
+k-Means (k=2),0,566,53.65,58.73,2.03,54.74,62.71
+k-Means (k=2),1,489,46.35,41.27,2.03,37.29,45.26
+GMM (k=2),0,832,78.86,83.47,1.76,80.01,86.92
+GMM (k=2),1,223,21.14,16.53,1.76,13.08,19.99

@@ -1,0 +1,17 @@
+{
+  "km_high_idx": 1,
+  "gmm_high_idx": 0,
+  "biomarkers": [
+    "HbA1c_Percent",
+    "Triglycerides",
+    "Total_Cholesterol",
+    "HDL_Cholesterol",
+    "BMI",
+    "Systolic_BP"
+  ],
+  "certainty_summary": {
+    "mean_shannon_entropy_bits": 0.1831,
+    "high_confidence_pct_ge90_or_le10": 85.12,
+    "borderline_pct_20_to_80": 8.15
+  }
+}
