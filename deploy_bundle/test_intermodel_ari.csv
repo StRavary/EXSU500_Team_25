@@ -1,0 +1,16 @@
+model_a,model_b,test_ari
+k-Means (k=2),GMM (k=2),0.194
+k-Means (k=2),Autoencoder (k=2),0.0109
+k-Means (k=2),Baseline: HbA1c >= 6.5%,0.0956
+k-Means (k=2),Baseline: BMI >= 30,0.272
+k-Means (k=2),Baseline: NCEP ATP III MetS,0.3026
+GMM (k=2),Autoencoder (k=2),-0.0036
+GMM (k=2),Baseline: HbA1c >= 6.5%,0.5044
+GMM (k=2),Baseline: BMI >= 30,0.0648
+GMM (k=2),Baseline: NCEP ATP III MetS,0.0806
+Autoencoder (k=2),Baseline: HbA1c >= 6.5%,0.0219
+Autoencoder (k=2),Baseline: BMI >= 30,0.002
+Autoencoder (k=2),Baseline: NCEP ATP III MetS,0.0075
+Baseline: HbA1c >= 6.5%,Baseline: BMI >= 30,0.041
+Baseline: HbA1c >= 6.5%,Baseline: NCEP ATP III MetS,0.0399
+Baseline: BMI >= 30,Baseline: NCEP ATP III MetS,0.1163

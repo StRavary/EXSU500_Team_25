@@ -122,14 +122,19 @@ def plot_fig1_benchmarks_and_stability() -> None:
     ax2.axhline(0.75, color="#c0392b", linestyle="--", linewidth=1.4, label="Hennig Stability Threshold (0.75)")
     for idx, m in enumerate(order, start=1):
         row = stab_df[stab_df["model_family"] == m].iloc[0]
+        pct75 = f" ({row['boot_jaccard_pct_ge75']:.0f}% ≥0.75)" if "boot_jaccard_pct_ge75" in row else ""
+        if m == "GMM" and "perm_p_bic" in row and pd.notna(row["perm_p_bic"]):
+            lbl_txt = f"Mean: {row['boot_jaccard_mean']:.3f}{pct75}\nSil p={row['perm_p_ambient']:.3f} | BIC p={row['perm_p_bic']:.3f}"
+        else:
+            lbl_txt = f"Mean: {row['boot_jaccard_mean']:.3f}{pct75}\nSil Null p={row['perm_p_ambient']:.3f}"
         ax2.text(
             idx,
-            0.13,
-            f"Mean: {row['boot_jaccard_mean']:.3f}\nNull p={row['perm_p_ambient']:.3f}",
+            0.11,
+            lbl_txt,
             ha="center",
             va="bottom",
-            fontsize=8.2,
-            bbox=dict(boxstyle="round,pad=0.25", facecolor="white", edgecolor="#cccccc", alpha=0.9),
+            fontsize=7.6,
+            bbox=dict(boxstyle="round,pad=0.25", facecolor="white", edgecolor="#cccccc", alpha=0.92),
         )
     ax2.set_ylim(0.08, 1.06)
     ax2.set_ylabel("Hungarian-Matched Jaccard Similarity (100x)")
@@ -252,33 +257,63 @@ def plot_fig3_interpretability_and_calibration() -> None:
     ax1.set_title("A. Global GMM Interpretability: Biomarker Attribution")
     ax1.grid(axis="x", alpha=0.25)
 
-    # Panel B: GMM Posterior Certainty & Clinical Calibration Curve
+    # Panel B: GMM Posterior Calibration vs. TRULY UNSEEN Clinical Outcomes (with Wilson 95% CIs)
     valid_cal = cal_df.dropna(subset=["mean_pred_prob"]).copy()
     x = np.arange(len(valid_cal))
-    ax2.plot(
-        x,
-        valid_cal["elevated_crp_pct"],
-        marker="o",
-        linewidth=2.2,
-        color=COLOR_HIGH,
-        label="Unseen Elevated hs-CRP ≥ 3 mg/L (%)",
-    )
-    ax2.plot(
-        x,
-        valid_cal["diabetic_hba1c_pct"],
+
+    def _err(vals, lo, hi):
+        return [np.maximum(0.0, vals - lo), np.maximum(0.0, hi - vals)]
+
+    ax2.errorbar(
+        x - 0.06,
+        valid_cal["unseen_dx_diabetes_pct"],
+        yerr=_err(
+            valid_cal["unseen_dx_diabetes_pct"],
+            valid_cal["unseen_dx_diabetes_ci95_low"],
+            valid_cal["unseen_dx_diabetes_ci95_high"],
+        ),
         marker="s",
-        linewidth=2.2,
-        linestyle="--",
+        linewidth=2.1,
+        capsize=3,
         color=COLOR_LOW,
-        label="Diabetic-Range HbA1c ≥ 6.5% (%)",
+        label="Unseen Dx Diabetes (AUROC 0.866)",
+    )
+    ax2.errorbar(
+        x,
+        valid_cal["unseen_elevated_crp_pct"],
+        yerr=_err(
+            valid_cal["unseen_elevated_crp_pct"],
+            valid_cal["unseen_elevated_crp_ci95_low"],
+            valid_cal["unseen_elevated_crp_ci95_high"],
+        ),
+        marker="o",
+        linewidth=2.1,
+        capsize=3,
+        color=COLOR_HIGH,
+        label="Unseen hs-CRP ≥ 3 mg/L (AUROC 0.702)",
+    )
+    ax2.errorbar(
+        x + 0.06,
+        valid_cal["unseen_dx_hypertension_pct"],
+        yerr=_err(
+            valid_cal["unseen_dx_hypertension_pct"],
+            valid_cal["unseen_dx_hypertension_ci95_low"],
+            valid_cal["unseen_dx_hypertension_ci95_high"],
+        ),
+        marker="^",
+        linewidth=1.8,
+        linestyle="--",
+        capsize=3,
+        color="#1b9e77",
+        label="Unseen Dx Hypertension (AUROC 0.640)",
     )
     ax2_twin = ax2.twinx()
     ax2_twin.bar(
         x,
         valid_cal["cohort_pct"],
-        width=0.45,
+        width=0.48,
         color="#bdc3c7",
-        alpha=0.35,
+        alpha=0.30,
         label="Test Cohort Share (%)",
     )
     ax2_twin.set_ylabel("Held-Out Test Cohort Share (%)", color="#666666")
@@ -286,16 +321,19 @@ def plot_fig3_interpretability_and_calibration() -> None:
     ax2_twin.spines["top"].set_visible(False)
 
     ax2.set_xticks(x)
-    ax2.set_xticklabels(valid_cal["posterior_band"], fontsize=8.5)
+    ax2.set_xticklabels(
+        [f"{b}\n(n={n})" for b, n in zip(valid_cal["posterior_band"], valid_cal["n_patients"])],
+        fontsize=8.0,
+    )
     ax2.set_xlabel("Predicted GMM High-Risk Posterior Band P(C1 | x)")
-    ax2.set_ylabel("Observed Clinical Pathology Rate (%)")
-    ax2.set_ylim(0, 105)
-    ax2.set_title("B. GMM Posterior Calibration vs. Clinical Risk (n = 1,055)")
+    ax2.set_ylabel("Unseen Clinical Outcome Rate (% ± Wilson 95% CI)")
+    ax2.set_ylim(0, 108)
+    ax2.set_title("B. GMM Posterior Calibration vs. Unseen Outcomes (n = 1,055)")
     ax2.grid(axis="y", alpha=0.25)
 
     h1, l1 = ax2.get_legend_handles_labels()
     h2, l2 = ax2_twin.get_legend_handles_labels()
-    ax2.legend(h1 + h2, l1 + l2, frameon=False, fontsize=8.0, loc="upper left")
+    ax2.legend(h1 + h2, l1 + l2, frameon=True, facecolor="white", edgecolor="#dddddd", fontsize=7.5, loc="upper left")
 
     fig.tight_layout()
     fig.savefig(FIGURES_DIR / "fig3_interpretability_and_calibration.png", bbox_inches="tight")

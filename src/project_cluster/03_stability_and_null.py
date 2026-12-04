@@ -93,7 +93,7 @@ def fit_predict_kmeans(
 
 def fit_predict_gmm(
     X: np.ndarray, k: int, seed: int
-) -> tuple[np.ndarray, float, float]:
+) -> tuple[np.ndarray, float, float, float, float]:
     gmm = GaussianMixture(
         n_components=k,
         covariance_type="full",
@@ -102,11 +102,13 @@ def fit_predict_gmm(
         random_state=seed,
     ).fit(X)
     labels = gmm.predict(X)
+    bic = float(gmm.bic(X))
+    ll = float(gmm.score(X))
     if len(np.unique(labels)) < 2:
-        return labels, float("nan"), float("nan")
+        return labels, float("nan"), float("nan"), bic, ll
     sil = float(silhouette_score(X, labels))
     db = float(davies_bouldin_score(X, labels))
-    return labels, sil, db
+    return labels, sil, db, bic, ll
 
 
 def fit_predict_ae(
@@ -149,6 +151,8 @@ def main() -> None:
     gmm_ref = joblib.load(models_dir / "gmm_full_train.joblib")
     ref_labels_gmm = gmm_ref.predict(X_train)
     obs_sil_gmm = float(silhouette_score(X_train, ref_labels_gmm))
+    obs_bic_gmm = float(gmm_ref.bic(X_train))
+    obs_ll_gmm = float(gmm_ref.score(X_train))
 
     k_ae = selected["Autoencoder"]["k"]
     b_dim = selected["Autoencoder"]["bottleneck_dim"]
@@ -213,7 +217,7 @@ def main() -> None:
         )
 
         # GMM bootstrap
-        lbl_gmm, _, _ = fit_predict_gmm(X_boot, k=k_gmm, seed=BASE_SEED + b)
+        lbl_gmm, _, _, _, _ = fit_predict_gmm(X_boot, k=k_gmm, seed=BASE_SEED + b)
         j_gmm, _ = hungarian_jaccard(ref_labels_gmm[boot_idx], lbl_gmm, k=k_gmm)
         boot_records.append(
             {"model_family": "GMM", "bootstrap_iter": b, "mean_jaccard": j_gmm}
@@ -256,13 +260,17 @@ def main() -> None:
             }
         )
 
-        _, sil_gmm_null, _ = fit_predict_gmm(X_null, k=k_gmm, seed=BASE_SEED + p)
+        _, sil_gmm_null, _, bic_gmm_null, ll_gmm_null = fit_predict_gmm(
+            X_null, k=k_gmm, seed=BASE_SEED + p
+        )
         null_records.append(
             {
                 "model_family": "GMM",
                 "perm_iter": p,
                 "null_silhouette_ambient": sil_gmm_null,
                 "null_silhouette_latent": np.nan,
+                "null_bic": bic_gmm_null,
+                "null_loglik": ll_gmm_null,
             }
         )
 
@@ -312,6 +320,24 @@ def main() -> None:
             null_lat_mean = np.nan
             null_lat_sd = np.nan
 
+        if family == "GMM" and "null_bic" in n_sub.columns:
+            null_bic = n_sub["null_bic"].dropna()
+            null_ll = n_sub["null_loglik"].dropna()
+            # Lower BIC is better
+            p_bic = float((np.sum(null_bic <= obs_bic_gmm) + 1) / (len(null_bic) + 1))
+            obs_bic_val = round(obs_bic_gmm, 2)
+            null_bic_mean = round(float(null_bic.mean()), 2)
+            null_bic_sd = round(float(null_bic.std()), 2)
+            obs_ll_val = round(obs_ll_gmm, 4)
+            null_ll_mean = round(float(null_ll.mean()), 4)
+        else:
+            p_bic = np.nan
+            obs_bic_val = np.nan
+            null_bic_mean = np.nan
+            null_bic_sd = np.nan
+            obs_ll_val = np.nan
+            null_ll_mean = np.nan
+
         summary_rows.append(
             {
                 "model_family": family,
@@ -319,10 +345,17 @@ def main() -> None:
                 "boot_jaccard_sd": round(float(b_vals.std()), 4),
                 "boot_jaccard_q025": round(float(b_vals.quantile(0.025)), 4),
                 "boot_jaccard_q975": round(float(b_vals.quantile(0.975)), 4),
+                "boot_jaccard_pct_ge75": round(float((b_vals >= 0.75).mean() * 100.0), 1),
                 "obs_sil_ambient_6d": round(obs_amb, 4),
                 "null_sil_ambient_mean": round(float(null_amb.mean()), 4),
                 "null_sil_ambient_sd": round(float(null_amb.std()), 4),
                 "perm_p_ambient": round(p_amb, 4),
+                "obs_bic": obs_bic_val,
+                "null_bic_mean": null_bic_mean,
+                "null_bic_sd": null_bic_sd,
+                "perm_p_bic": round(p_bic, 4) if not np.isnan(p_bic) else np.nan,
+                "obs_loglik": obs_ll_val,
+                "null_loglik_mean": null_ll_mean,
                 "obs_sil_latent": round(obs_lat, 4)
                 if not np.isnan(obs_lat)
                 else np.nan,

@@ -1,6 +1,7 @@
 # Empirical Findings & Technical Report: Data-Driven Cardiometabolic Phenotyping vs. Sociodemographic Confounding
 
 **Project Repository:** [https://github.com/StRavary/EXSU500_Team_25](https://github.com/StRavary/EXSU500_Team_25)  
+**Live Interactive Interface:** [https://exsu500team25-dmkku34sq7qrvjrhb6iazc.streamlit.app/](https://exsu500team25-dmkku34sq7qrvjrhb6iazc.streamlit.app/)  
 **Dataset:** CDC NHANES (2017–March 2020 Pre-Pandemic Cycle)  
 **Course:** EXSU 500: Fundamentals of Artificial Intelligence in Medicine (Fall 2026, McGill University)
 
@@ -8,169 +9,204 @@
 
 ## Executive Summary
 
-This investigation evaluates whether unsupervised cardiometabolic phenotypes discovered from continuous physiological biomarkers in U.S. adults represent genuine multi-system clinical endotypes or primarily reproduce demographic and socioeconomic stratification. Using a leakage-free pipeline across $N = 3,515$ fasting adults from the CDC NHANES 2017–March 2020 cycle (`n = 2,460` training / `n = 1,055` held-out test), we establish four core findings:
+This investigation evaluates whether unsupervised cardiometabolic phenotypes discovered from six continuous physiological biomarkers in U.S. adults represent genuine multi-system clinical endotypes beyond simple guideline rules, or primarily reproduce demographic and socioeconomic stratification. Using a leakage-free **Train / 5-Fold Validation / Held-Out Test** pipeline across $N = 3,515$ fasting adults from CDC NHANES 2017–March 2020 (`n = 2,460` training + 5-fold CV validation / `n = 1,055` held-out test), we benchmark three unsupervised paradigms (`k-Means`, full-covariance `GMM`, and a PyTorch `Autoencoder`) against three **non-optional clinical threshold baselines** (`HbA1c ≥ 6.5%`, `BMI ≥ 30 kg/m²`, and `NCEP ATP III Metabolic Syndrome ≥ 3/5`):
 
-1. **Classical Geometric & Probabilistic Models Outperform Deep Latent Clustering:** Full-covariance Gaussian Mixture Models (`GMM`, $k=2$) and Euclidean `k-Means` ($k=2$) achieve high 100-bootstrap assignment stability ($\text{Jaccard} = 0.9349 \pm 0.0384$ and $0.8824 \pm 0.1357$, respectively) and generalize cleanly to the held-out test set with non-overlapping 95% bootstrap confidence intervals (`GMM` Silhouette `0.2566 [0.2382, 0.2837]`; `k-Means` `0.1770 [0.1652, 0.1908]`). Conversely, an undercomplete PyTorch Autoencoder ($6 \to 16 \to 8 \to 2 \to 8 \to 16 \to 6$) suffers from severe initialization instability ($\text{pairwise ARI} = 0.0781 \pm 0.1757$, $\text{Jaccard} = 0.3955 \pm 0.1169$), exhibits artificial Silhouette inflation in compressed 2D latent space (`0.6131` CV / `0.3161 [0.2990, 0.3327]` test vs. `0.1072 [0.0986, 0.1202]` in ambient 6D space), and fails to outperform column-permuted random noise ($p = 0.9109$).
-2. **External Clinical Validity & Calibrated Posterior Certainty:** Without ever seeing renal filtration (`eGFR`), systemic inflammation (`Inflammation_CRP`), or `Diastolic_BP` during training, both `k-Means (k=2)` and `GMM (k=2)` stratify held-out test patients ($n = 1,055$) into clinically coherent high-risk (`C1`) and low-risk (`C0`) endotypes with highly significant divergence across systemic inflammation ($p = 2.17 \times 10^{-13}$ for GMM; $p = 1.06 \times 10^{-43}$ for k-Means), diastolic blood pressure, and renal function. Under `GMM (k=2)`, $85.12\%$ of test adults receive high-confidence posterior assignments ($P \ge 0.90$ or $P \le 0.10$; mean Shannon entropy $= 0.1831$ bits), with diabetic-range `HbA1c` ($\ge 6.5\%$) rising from $1.66\%$ in the lowest posterior band to $62.50\%$ in the highest band.
-3. **Clinical Pathology Dominates Confounding, While Structural Disparities Persist:** Physiological effect sizes (`BMI` $H = 401.48$, `HDL` $H = 384.03$, `HbA1c` $H = 226.33$, `Triglycerides` $H = 208.92$) are an order of magnitude larger than sociodemographic associations ($\text{Cramér's } V = 0.0907–0.1716$), demonstrating that clusters capture true biological endotypes rather than acting as demographic proxies. Nevertheless, Benjamini–Hochberg FDR-corrected hypothesis tests confirm statistically significant disparities ($q < 0.05$) across educational attainment, family income-to-poverty ratio, and race/ethnicity.
-4. **Nationally Representative Burden:** Incorporating NHANES complex survey design weights (`WTSAFPRP`, `SDMVSTRA`, `SDMVPSU`) yields national high-risk cardiometabolic endotype prevalence estimates of **$16.53\% \pm 1.76\%$** ($95\%$ CI: $13.08\%–19.99\%$) under `GMM (k=2)` and **$41.27\% \pm 2.03\%$** ($95\%$ CI: $37.29\%–45.26\%$) under `k-Means (k=2)`.
+1. **Classical Models Beat Deep Latent Clustering, but `GMM` Closely Mirrors a Glycemic–Triglyceride Tail Rule:** On held-out Ambient 6D Silhouette, `GMM (k=2)` (`0.2566 [0.2365, 0.2835]`) outperforms `k-Means (k=2)` (`0.1770 [0.1652, 0.1925]`, paired $\Delta = +0.0795, p = 0.0066$), `NCEP ATP III MetS` (`0.0952`, paired $\Delta = +0.1614, p = 0.0066$), and `Autoencoder (k=2, 2D)` (`0.1072`, paired $\Delta = +0.1493, p = 0.0066$), while achieving `100%` bootstrap stability ($\ge 0.75$ Hennig threshold; mean Jaccard `0.9349 ± 0.0384`). **Crucially, however, `GMM (k=2)` is statistically indistinguishable in 6D Silhouette from the single-feature ADA cutoff `HbA1c ≥ 6.5%` (`0.2606`, paired $\Delta = -0.0040, p = 0.7508$; inter-model `ARI = 0.5044`)**, and **both `GMM` (`p = 0.6436`) and the `Autoencoder` (`p = 0.9109`) fail the 6D Euclidean Silhouette column-permutation null test** (while `k-Means` narrowly passes at `p = 0.0396`). Diagnostics show GMM's Silhouette null failure is driven by extreme marginal skewness in `Triglycerides` (`skew = +10.51`) and `HbA1c` (`+3.36`); on GMM's actual likelihood objective (`BIC`), real data beats the 100-permutation null decisively (`35,543.69` vs. `37,908.45 ± 137.65`, `p = 0.0099`).
+2. **Nuanced External Clinical Validation (Unseen Diagnoses & Covariate-Adjusted Biomarkers):** Against **truly unseen** NHANES clinical diagnoses, continuous `GMM P(C1 | x)` achieves **AUROC = `0.8657 [0.8371, 0.8912]`** for doctor-diagnosed diabetes (`DIQ010`), **`0.7015 [0.6706, 0.7312]`** for elevated unseen `hs-CRP ≥ 3 mg/L`, **`0.6404 [0.6081, 0.6756]`** for hypertension (`BPQ020`), and **`0.6097 [0.5533, 0.6617]`** for CVD history (`MCQ160B–F`). Notably, domain-engineered `NCEP ATP III MetS` achieves stronger odds ratios for hypertension (`8.86` vs. `2.52`) and CVD (`3.53` vs. `1.91`), whereas `GMM C1` captures an expanded dysglycemic–hypertriglyceridemic phenotype (`n = 223` vs. `159` for `HbA1c ≥ 6.5%`) that remains strongly separated in **medication-naive adults** (`n = 608`, `TG 210.0 vs. 84.8 mg/dL`, `hs-CRP 6.95 vs. 3.38 mg/L`, $p = 1.6 \times 10^{-7}$). Critically, **unadjusted `eGFR` separation for GMM (`p = 0.041`) fails BH-FDR (`q = 0.0548`) and vanishes completely after age adjustment (`p = 0.923`)**—demonstrating age confounding—whereas **elevated unseen `log1p(hs-CRP)` persists significantly after adjusting for BMI and Age** (`GMM` $\beta = +0.135, p = 0.0136$; `k-Means` $\beta = +0.211, p = 5.3 \times 10^{-5}$).
+3. **Direct Non-Circular Confounding Test:** Train-fitted **demographics-only logistic regression** evaluated on the held-out test set achieves **AUROC = `0.5992 [0.5554, 0.6387]`** (McFadden pseudo-$R^2 = 0.0199$) for `GMM C1` and **`0.6144 [0.5826, 0.6476]`** ($R^2 = 0.0279$) for `k-Means C1` using SES, race/ethnicity, and sex alone (`0.6316` / `0.6292` when Age is included, compared to `0.7372` / $R^2 = 0.1254$ for `NCEP ATP III MetS`). On a unified variance-explained scale ($\epsilon^2 = H/(n-1)$ vs. $V^2$), physiological markers (`GMM` $\epsilon^2 = 0.083–0.184$; `k-Means` $\epsilon^2 = 0.198–0.381$; unseen `hs-CRP` $\epsilon^2 = 0.051–0.183$) substantially exceed sociodemographic associations (`Education` $V^2 = 0.024–0.029$; `Income` $\epsilon^2 = 0.009–0.011$; `Race/Ethnicity` $V^2 = 0.008–0.010$). Clusters are **not** demographic proxies, yet statistically significant BH-FDR gradients ($q < 0.05$) persist across education, income, and race/ethnicity.
+4. **Nationally Representative Burden (Design-Based Full Domain vs. Approximate Test Subset):** Full fasting domain NHANES survey-weighted prevalence (`N = 3,515`, `WTSAFPRP`/`SDMVSTRA`/`SDMVPSU`) estimates **`16.14% ± 1.29%`** ($95\%$ CI: `13.61%–18.66%`) for `GMM (k=2) C1`, **`40.19% ± 1.60%`** (`37.06%–43.31%`) for `k-Means (k=2) C1`, and **`43.94% ± 1.51%`** (`40.98%–46.91%`) for `NCEP ATP III MetS` (closely matched by approximate held-out test subset estimates: `16.53%`, `41.27%`, and `44.88%`).
 
 ---
 
-## 1. Cohort Construction & Leakage-Free Partitioning
+## 1. Cohort Construction & Leakage-Free Splits (Train / Validation / Test)
 
-To prevent artificial clustering around synthetic imputed values caused by NHANES survey eligibility rules, whole-table imputation was avoided in favor of strict domain filtering:
+To avoid artificial clusters induced by whole-table imputation of NHANES eligibility-driven missingness:
 * **Total NHANES 2017–March 2020 Participants Loaded:** $15,560$
 * **Adults Aged $\ge 20$ Years (Educational Attainment Eligible):** $9,232$
 * **Complete-Case Morning Fasting 6-Biomarker Analytical Cohort ($N$):** $3,515$
-* **Stratified 70/30 Split (Stratified by Age Deciles, `seed=42`):**
-  * **Training Partition ($70\%$):** $n = 2,460$ (used exclusively for z-score parameter fitting, cluster label orientation, 5-fold cross-validation, 100-bootstrap stability, and 100-permutation null testing).
-  * **Held-Out Test Partition ($30\%$):** $n = 1,055$ (locked until final evaluation; transformed using frozen training scaler parameters).
+* **Declared Leakage-Free Data Splits (Stratified by Age Deciles, `seed=42`, one row per unique participant `SEQN`):**
+  * **Training & Validation Partition ($70\%$, $n = 2,460$):** Used exclusively for Z-score `StandardScaler` fitting, cluster label orientation (`C0` vs. `C1`), **5-fold stratified cross-validation (our validation split)**, 100-bootstrap stability, 100-permutation null testing, and fitting the demographics-only confounding logistic regression.
+  * **Held-Out Test Partition ($30\%$, $n = 1,055$):** Touched once for locked model evaluation using frozen training scaler parameters and training-derived cluster orientations.
+  * **Unseen External Clinical & Medication Modules:** Merged by `SEQN` from public CDC `P_DIQ`, `P_BPQ`, `P_MCQ`, `P_BMX` (`Waist_cm`), and `P_GLU` (`Fasting_Glucose`) XPT files strictly for held-out validation, NCEP ATP III baseline computation, and medication-naive sensitivity analysis—never used as clustering features.
 
 ---
 
-## 2. Training-Set Model Selection & Robustness Benchmarks (`n = 2,460`)
+## 2. Training/Validation Model Selection & Robustness Audits (`n = 2,460`)
 
 ### 2.1 Five-Fold Cross-Validation Across $k \in \{2, 3, 4, 5, 6\}$
-Out-of-fold geometric separation peaked at $k = 2$ across all three model families, whereas `GMM` achieved its global Bayesian Information Criterion (BIC) minimum at $k = 3$ ($\text{BIC} = 7383.57$ vs. $7423.79$ at $k = 2$):
+*(Bold marks the best configuration within each model family; note that globally the lowest Davies–Bouldin occurs at `k-Means k=6` [`1.3773`], while `k=2` maximizes Silhouette across all three families and `GMM k=3` minimizes validation BIC [`7383.57`].)*
 
 | Model Family | Hyperparameters | Mean Val Silhouette ($\uparrow$) | SD Val Silhouette | Mean Val Davies–Bouldin ($\downarrow$) | Mean Val BIC ($\downarrow$) | Mean Recon MSE |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | **k-Means** | `k=2, n_init=50` *(selected)* | **0.1764** | 0.0167 | 1.9854 | — | — |
 | **k-Means** | `k=3, n_init=50` | 0.1651 | 0.0129 | 1.7608 | — | — |
-| **k-Means** | `k=6, n_init=50` | 0.1738 | 0.0125 | **1.3773** | — | — |
-| **GMM** | `k=2, cov=full` *(selected)* | **0.2633** | 0.0038 | **2.1553** | 7423.79 | — |
+| **k-Means** | `k=6, n_init=50` | 0.1738 | 0.0125 | **1.3773** *(global lowest)* | — | — |
+| **GMM** | `k=2, cov=full` *(selected)* | **0.2633** | 0.0038 | 2.1553 *(best within GMM)* | 7423.79 | — |
 | **GMM** | `k=3, cov=full` *(BIC opt)* | 0.1304 | 0.0253 | 2.1966 | **7383.57** | — |
 | **Autoencoder** | `k=2, dim=2` *(selected)* | **0.6131** *(latent)* | 0.1528 | **0.6939** *(latent)* | — | 0.2702 |
 | **Autoencoder** | `k=2, dim=3` | 0.3252 *(latent)* | 0.0594 | 1.2210 *(latent)* | — | **0.1544** |
 
-### 2.2 Bootstrap Stability ($B = 100$) & Column-Wise Permutation Null ($P = 100$)
-To verify that discovered clusters reflect reproducible multivariate covariance rather than random initialization or marginal skewness, each selected model was evaluated across 100 non-parametric bootstrap resamples (Hungarian-matched Jaccard similarity; $\ge 0.75$ Hennig stability threshold) and 100 column-permuted null datasets:
+* **Methodological Note on Autoencoder Selection:** Following our pre-specified validation rule, `dim=2` was selected by maximum validation Silhouette in the Autoencoder's latent space (`0.6131` vs. `0.3252` for `dim=3`). As our stability and permutation audits below prove, 2D latent Silhouette is artificially inflated by bottleneck compression, whereas `dim=3` achieved lower reconstruction MSE (`0.1544` vs. `0.2702`). Selecting `dim=2` by latent Silhouette therefore illustrates why latent-space clustering metrics should not be trusted without ambient-space and null-model verification.
 
-| Model Family | Bootstrap Jaccard Mean $\pm$ SD | Bootstrap $95\%$ CI | Observed Ambient 6D Silhouette | Permutation Null 6D Silhouette | Empirical $p$-value (6D) | Observed Latent 2D Silhouette | Empirical $p$-value (2D) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **k-Means (`k=2`)** | **$0.8824 \pm 0.1357$** | $[0.2903, 0.9825]$ | **0.1790** | $0.1554 \pm 0.0371$ | **$0.0396$** | — | — |
-| **GMM (`k=2`)** | **$0.9349 \pm 0.0384$** | $[0.8433, 0.9872]$ | **0.2656** | $0.2696 \pm 0.0109$ | $0.6436$ | — | — |
-| **Autoencoder (`k=2, 2D`)** | $0.3955 \pm 0.1169$ | $[0.2801, 0.6704]$ | 0.1124 | $0.2617 \pm 0.1272$ | $0.9109$ | 0.3367 | $0.9802$ |
+### 2.2 Bootstrap Stability ($B = 100$) & Column-Wise Permutation Null ($P = 100$)
+
+| Model Family | Bootstrap Jaccard Mean $\pm$ SD | Bootstrap 95% CI | Resamples $\ge 0.75$ | Obs 6D Silhouette | Null 6D Silhouette | Perm $p$ (6D Sil) | GMM Train BIC (Obs vs. Null) | Perm $p$ (BIC) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **k-Means (`k=2`)** | $0.8824 \pm 0.1357$ | $[0.2903, 0.9825]$ | **94.0%** | 0.1790 | $0.1554 \pm 0.0371$ | **0.0396** | — | — |
+| **GMM (`k=2`)** | **$0.9349 \pm 0.0384$** | **$[0.8433, 0.9872]$** | **100.0%** | 0.2656 | $0.2696 \pm 0.0109$ | 0.6436 | **`35,543.69`** vs. `37,908.45 ± 137.65` | **0.0099** |
+| **Autoencoder (`k=2, 2D`)** | $0.3955 \pm 0.1169$ | $[0.2801, 0.6704]$ | 1.0% | 0.1124 | $0.2617 \pm 0.1272$ | 0.9109 *(2D: 0.9802)* | — | — |
 
 ![Model Selection and Stability Benchmarks](../figures/fig1_model_benchmarks_stability.png)
 
-* **Methodological Insight on Deep Bottlenecks:** Across 5 random initializations (`seeds 42–46`) on the full training set, the Autoencoder achieved a pairwise Adjusted Rand Index (ARI) of only **$0.0781 \pm 0.1757$**. Moreover, compressing column-shuffled noise into a 2D bottleneck generated artificially high latent Silhouette scores ($0.6422 \pm 0.1482$), confirming that low-dimensional latent clustering on $6\text{D}$ tabular lab panels is prone to geometric distortion.
+* **Honest Interpretation of the GMM Permutation Null (`p = 0.6436` for 6D Silhouette vs. `p = 0.0099` for BIC):** Column-wise permutation destroys inter-biomarker correlations while preserving each feature's 1D marginal skewness (`Triglycerides`: skew `+10.51`, excess kurtosis `+206.27`; `HbA1c`: skew `+3.36`, excess kurtosis `+15.43`). On heavy-tailed marginals, a 2-component full-covariance GMM splits even independent permuted columns into a tight bulk (~83.5%) and a wide tail (~16.5%), yielding an inflated Euclidean Silhouette (`0.2696 ± 0.0109`). Thus, **6D Euclidean Silhouette cannot distinguish GMM from shuffled skewed marginals**—and confirms that GMM `C1` is strongly anchored in the skewed glycemic/triglyceride right tail. However, evaluating GMM on its actual likelihood objective (`BIC`) shows a **2,365-point (~17 SD) improvement over column-permuted noise (`p = 0.0099`)**, proving strong genuine multivariate covariance.
+* **Stability Tail Warning for `k-Means`:** Although `k-Means` achieves a high mean Jaccard (`0.8824`), its 95% CI extends down to `0.2903` because `6%` of bootstrap resamples flip to an alternative hyperplane below Hennig's `0.75` stability threshold (versus `0%` for `GMM` and `99%` for the `Autoencoder`, whose 5-seed pairwise ARI is only `0.0781 ± 0.1757`).
 
 ---
 
 ## 3. Held-Out Test Set Evaluation (`n = 1,055`)
 
-### 3.1 Internal Metrics (with 300-Bootstrap 95% CIs) & Inter-Model Agreement
-Locked training models were evaluated once on the untouched held-out test set ($n = 1,055$), with non-parametric 300-resample bootstrap 95% confidence intervals computed around each locked test partition:
+### 3.1 Clinical Rule Baselines vs. Unsupervised Models (300x Bootstrap CIs & Paired Tests)
 
-| Model Configuration | Test Ambient 6D Silhouette [95% CI] ($\uparrow$) | Test Davies–Bouldin [95% CI] ($\downarrow$) | Test Latent 2D Silhouette [95% CI] | Test BIC ($\downarrow$) | Cluster Assignment Counts |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **k-Means (`k=2`)** | 0.1770 [0.1652, 0.1908] | **1.9960** [1.9105, 2.0928] | — | — | `C0: 566` / `C1: 489` |
-| **GMM (`k=2`, Silhouette opt)** | **0.2566** [0.2382, 0.2837] | 2.1993 [2.0514, 2.3364] | — | 15435.61 | `C0: 832` / `C1: 223` |
-| **GMM (`k=3`, BIC opt sensitivity)** | 0.1155 [0.1027, 0.1322] | 2.2480 [2.1022, 2.4431] | — | **15260.00** | `C0: 526` / `C1: 428` / `C2: 101` |
-| **Autoencoder (`k=2, dim=2`)** | 0.1072 [0.0986, 0.1202] | 2.6810 [2.4952, 2.8635] | 0.3161 [0.2990, 0.3327] | — | `C0: 579` / `C1: 476` |
+| Model / Clinical Baseline | Test Ambient 6D Silhouette [95% CI] ($\uparrow$) | Test Davies–Bouldin [95% CI] ($\downarrow$) | Test BIC ($\downarrow$) | Test Cluster Counts |
+| :--- | :---: | :---: | :---: | :---: |
+| **Baseline: `HbA1c ≥ 6.5%` (ADA Rule)** | **0.2606** [0.2340, 0.2931] | **1.8020** [1.6305, 1.9781] | — | `C0: 896` / `C1: 159` |
+| **Baseline: `BMI ≥ 30` (WHO Rule)** | 0.1398 [0.1279, 0.1539] | 2.3528 [2.2300, 2.5015] | — | `C0: 604` / `C1: 451` |
+| **Baseline: `NCEP ATP III MetS (≥ 3/5)`** | 0.0952 [0.0812, 0.1113] | 2.7219 [2.5210, 2.9429] | — | `C0: 513` / `C1: 542` |
+| **k-Means (`k=2`)** | 0.1770 [0.1652, 0.1925] | 1.9960 [1.9082, 2.0942] | — | `C0: 566` / `C1: 489` |
+| **GMM (`k=2`, Silhouette opt)** | 0.2566 [0.2365, 0.2835] | 2.1993 [2.0493, 2.3452] | 15435.61 | `C0: 832` / `C1: 223` |
+| **GMM (`k=3`, BIC opt sensitivity)** | 0.1155 [0.1046, 0.1312] | 2.2480 [2.1031, 2.4375] | **15260.00** | `526 / 428 / 101` |
+| **Autoencoder (`k=2, dim=2`)** | 0.1072 [0.0965, 0.1192] *(2D: 0.3161)* | 2.6810 [2.4961, 2.8648] | — | `C0: 579` / `C1: 476` |
 
-* **Inter-Model Agreement (Adjusted Rand Index):** `k-Means` and `GMM` exhibit modest positive concordance ($\text{ARI} = 0.1940$), reflecting `k-Means` partitioning the cohort roughly in half ($46.4\%$ high-risk) while full-covariance `GMM` isolates a sharper, higher-acuity cardiometabolic tail ($21.1\%$ high-risk). Neither classical model agrees with the Autoencoder ($\text{ARI} = 0.0109$ vs. k-Means; $\text{ARI} = -0.0036$ vs. GMM).
+* **Paired Bootstrap Differences ($\Delta\text{Silhouette}$, 300 resamples):**
+  * `GMM (k=2)` vs. `k-Means (k=2)`: **$\Delta = +0.0795$ [0.0606, 0.1040]**, paired $p = 0.0066$ *(GMM higher Silhouette; k-Means lower DB by `-0.2034`)*
+  * `GMM (k=2)` vs. `NCEP ATP III MetS`: **$\Delta = +0.1614$ [0.1394, 0.1882]**, paired $p = 0.0066$
+  * `GMM (k=2)` vs. `Autoencoder (k=2, 2D)`: **$\Delta = +0.1493$ [0.1231, 0.1752]**, paired $p = 0.0066$
+  * `GMM (k=2)` vs. **`Baseline: HbA1c ≥ 6.5%`**: **$\Delta = -0.0040$ [-0.0268, 0.0176]**, paired $p = 0.7508$ *(no geometric advantage over the 1-line ADA rule!)*
+* **Inter-Model & Clinical-Rule Agreement (Adjusted Rand Index):**
+  * `GMM (k=2)` agrees most strongly with **`HbA1c ≥ 6.5%` (`ARI = 0.5044`)** (and only weakly with `NCEP ATP III MetS` `0.0806` and `BMI ≥ 30` `0.0648`), confirming that `GMM C1` (`n = 223`) extends the diabetic tail (`n = 159`) to include severe hypertriglyceridemic dysmetabolism.
+  * `k-Means (k=2)` aligns most closely with **`NCEP ATP III MetS` (`ARI = 0.3026`)** and **`BMI ≥ 30` (`ARI = 0.2720`)** (and modestly with `GMM`: `ARI = 0.1940`).
+  * `Autoencoder (k=2)` has near-zero agreement with all models and clinical guidelines (`ARI` between `-0.0036` and `0.0219`).
 
 ---
 
-### 3.2 Clinical Biomarker Profiles & External Validation (`n = 1,055`)
-Cluster `C1` consistently captures an adverse multi-system cardiometabolic phenotype across both clustering biomarkers and **unclustered clinical reference markers** (`eGFR`, `Inflammation_CRP`, `Diastolic_BP`):
+### 3.2 Clinical Biomarker Profiles, Unified $\epsilon^2$ Effect Sizes & Covariate-Adjusted Unseen Validation
 
-| Biomarker | Analytical Role | k-Means `C0` ($n=566$) | k-Means `C1` ($n=489$) | k-Means KW $H$ ($p$-value) | GMM `C0` ($n=832$) | GMM `C1` ($n=223$) | GMM KW $H$ ($p$-value) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **HbA1c (%)** | Clustering | $5.45 \pm 0.47$ | $6.40 \pm 1.57$ | $226.33$ ($3.8 \times 10^{-51}$) | $5.54 \pm 0.43$ | **$7.22 \pm 2.03$** | $194.31$ ($3.6 \times 10^{-44}$) |
-| **Triglycerides (mg/dL)** | Clustering | $80.83 \pm 40.33$ | $140.85 \pm 84.61$ | $208.92$ ($2.4 \times 10^{-47}$) | $88.69 \pm 40.53$ | **$183.10 \pm 104.51$** | $193.58$ ($5.3 \times 10^{-44}$) |
-| **Total Cholesterol (mg/dL)** | Clustering | $186.00 \pm 38.61$ | $180.10 \pm 44.74$ | $10.71$ ($1.1 \times 10^{-3}$) | $181.69 \pm 38.08$ | $189.14 \pm 52.56$ | $0.89$ ($0.344$) |
-| **HDL Cholesterol (mg/dL)** | Clustering | $60.63 \pm 15.91$ | $43.74 \pm 8.81$ | $384.03$ ($1.7 \times 10^{-85}$) | $55.13 \pm 15.90$ | **$44.14 \pm 10.50$** | $106.19$ ($6.7 \times 10^{-25}$) |
-| **BMI ($\text{kg/m}^2$)** | Clustering | $26.01 \pm 4.45$ | $34.75 \pm 7.43$ | $401.48$ ($2.6 \times 10^{-89}$) | $28.75 \pm 6.20$ | **$34.96 \pm 9.36$** | $87.15$ ($1.0 \times 10^{-20}$) |
-| **Systolic BP (mmHg)** | Clustering | $119.76 \pm 17.58$ | $129.51 \pm 20.46$ | $73.69$ ($9.2 \times 10^{-18}$) | $122.84 \pm 18.88$ | **$129.65 \pm 21.16$** | $23.42$ ($1.3 \times 10^{-6}$) |
-| **eGFR ($\text{mL/min/1.73m}^2$)** | **Held-Out Ref** | $103.95 \pm 21.23$ | $98.48 \pm 24.23$ | $10.45$ ($1.2 \times 10^{-3}$) | $102.45 \pm 21.96$ | **$97.57 \pm 25.46$** | $4.17$ ($0.041$) |
-| **hs-CRP (mg/L)** | **Held-Out Ref** | $2.74 \pm 6.67$ | $6.02 \pm 8.89$ | $192.19$ ($1.1 \times 10^{-43}$) | $3.58 \pm 7.20$ | **$6.80 \pm 9.87$** | $53.85$ ($2.2 \times 10^{-13}$) |
-| **Diastolic BP (mmHg)** | **Held-Out Ref** | $71.97 \pm 11.09$ | $77.34 \pm 11.60$ | $65.22$ ($6.7 \times 10^{-16}$) | $74.00 \pm 11.60$ | **$76.17 \pm 11.63$** | $7.95$ ($4.8 \times 10^{-3}$) |
-| **LDL Cholesterol (mg/dL)** | **Held-Out Ref** | $109.19 \pm 33.95$ | $108.30 \pm 38.44$ | $0.85$ ($0.356$) | $108.82 \pm 33.29$ | $108.64 \pm 45.29$ | $1.44$ ($0.230$) |
-| **Age (Years)** | **Held-Out Ref** | $48.71 \pm 17.86$ | $53.16 \pm 16.29$ | $17.13$ ($3.5 \times 10^{-5}$) | $49.66 \pm 17.70$ | **$54.91 \pm 14.94$** | $16.17$ ($5.8 \times 10^{-5}$) |
+| Biomarker | Role | k-Means `C0` vs. `C1` | k-Means $H$ ($\epsilon^2$) | GMM `C0` vs. `C1` | GMM $H$ ($\epsilon^2$) | GMM Held-Out BH-FDR $q$ |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **HbA1c (%)** | Clustering | $5.45 \pm 0.47$ vs. $6.40 \pm 1.57$ | 226.33 (0.2147) | $5.54 \pm 0.43$ vs. **$7.22 \pm 2.03$** | 194.31 (0.1844) | — |
+| **Triglycerides (mg/dL)** | Clustering | $80.83 \pm 40.33$ vs. $140.85 \pm 84.61$ | 208.92 (0.1982) | $88.69 \pm 40.53$ vs. **$183.10 \pm 104.51$** | 193.58 (0.1837) | — |
+| **HDL Cholesterol (mg/dL)** | Clustering | $60.63 \pm 15.91$ vs. $43.74 \pm 8.81$ | 384.03 (0.3644) | $55.13 \pm 15.90$ vs. **$44.14 \pm 10.50$** | 106.19 (0.1007) | — |
+| **BMI ($\text{kg/m}^2$)** | Clustering | $26.01 \pm 4.45$ vs. $34.75 \pm 7.43$ | 401.48 (0.3809) | $28.75 \pm 6.20$ vs. **$34.96 \pm 9.36$** | 87.15 (0.0827) | — |
+| **Systolic BP (mmHg)** | Clustering | $119.76 \pm 17.58$ vs. $129.51 \pm 20.46$ | 73.69 (0.0699) | $122.84 \pm 18.88$ vs. $129.65 \pm 21.16$ | 23.42 (0.0222) | — |
+| **Total Cholesterol (mg/dL)** | Clustering | $186.00 \pm 38.61$ vs. $180.10 \pm 44.74$ | 10.71 (0.0102) | $181.69 \pm 38.08$ vs. $189.14 \pm 52.56$ | 0.89 (0.0008) | — |
+| **hs-CRP (mg/L)** | **Unseen Ref** | $2.74 \pm 6.67$ vs. $6.02 \pm 8.89$ | 192.19 (0.1832) | $3.58 \pm 7.20$ vs. **$6.80 \pm 9.87$** | 53.85 (0.0513) | **$8.67 \times 10^{-13}$** |
+| **Diastolic BP (mmHg)** | **Unseen Ref** | $71.97 \pm 11.09$ vs. $77.34 \pm 11.60$ | 65.22 (0.0619) | $74.00 \pm 11.60$ vs. $76.17 \pm 11.63$ | 7.95 (0.0075) | **$0.0096$** |
+| **eGFR ($\text{mL/min/1.73m}^2$)** | **Unseen Ref** | $103.95 \pm 21.23$ vs. $98.48 \pm 24.23$ | 10.45 (0.0099) | $102.45 \pm 21.96$ vs. $97.57 \pm 25.46$ | 4.17 (0.0040) | `0.0548` *(NS)* |
+| **LDL Cholesterol (mg/dL)** | **Unseen Ref** | $109.19 \pm 33.95$ vs. $108.30 \pm 38.44$ | 0.85 (0.0008) | $108.82 \pm 33.29$ vs. $108.64 \pm 45.29$ | 1.44 (0.0014) | `0.2298` *(NS)* |
 
 ![Held-Out Clinical Validation](../figures/fig2_clinical_validation_endotypes.png)
 
-* **Clinical Interpretation:** `GMM (k=2)` isolates a severe cardiometabolic risk endotype (`C1`, $21.1\%$) characterized by overt diabetic-range mean glycohemoglobin ($7.22\%$), marked hypertriglyceridemia ($183.1\text{ mg/dL}$), atherogenic dyslipidemia (low HDL $44.1\text{ mg/dL}$ with unchanged LDL $108.6\text{ mg/dL}$), class I/II obesity ($\text{BMI } 35.0\text{ kg/m}^2$), elevated blood pressure, nearly doubled systemic inflammation (`hs-CRP` $6.80$ vs. $3.58\text{ mg/L}$), and reduced renal filtration (`eGFR` $97.6$ vs. $102.5\text{ mL/min/1.73m}^2$). `k-Means (k=2)` captures a broader metabolic-syndrome risk tier (`C1`, $46.4\%$) driven primarily by adiposity ($\text{BMI } 34.8\text{ kg/m}^2$), low HDL ($43.7\text{ mg/dL}$), and systemic inflammation (`hs-CRP` $6.02\text{ mg/L}$).
+#### Covariate-Adjusted Unseen Biomarker Regressions (Testing Confounding by Age, BMI & SBP)
+
+| Model | Unseen Biomarker Outcome | Covariates Adjusted | Unadjusted $\beta_{C1}$ ($p$) | Adjusted $\beta_{C1} \pm \text{SE}$ | Adjusted $p$-value | Persists After Adjustment? |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: |
+| **GMM (`k=2`)** | `eGFR` ($\text{mL/min/1.73m}^2$) | `Age_Years` | $-4.875$ ($0.0046$) | $-0.122 \pm 1.272$ | $0.9234$ | **No** (age-confounded) |
+| **k-Means (`k=2`)** | `eGFR` ($\text{mL/min/1.73m}^2$) | `Age_Years` | $-5.463$ ($1.0 \times 10^{-4}$) | $-1.446 \pm 1.042$ | $0.1657$ | **No** (age-confounded) |
+| **Baseline: ATP III MetS** | `eGFR` ($\text{mL/min/1.73m}^2$) | `Age_Years` | $-11.087$ ($1.4 \times 10^{-15}$) | $+1.127 \pm 1.119$ | $0.3142$ | **No** (age-confounded) |
+| **GMM (`k=2`)** | `log1p(hs-CRP)` | `BMI + Age_Years` | $+0.459$ ($3.9 \times 10^{-15}$) | **$+0.135 \pm 0.055$** | **$0.0136$** | **Yes** |
+| **k-Means (`k=2`)** | `log1p(hs-CRP)` | `BMI + Age_Years` | $+0.614$ ($1.5 \times 10^{-39}$) | **$+0.211 \pm 0.052$** | **$5.3 \times 10^{-5}$** | **Yes** |
+| **Baseline: ATP III MetS** | `log1p(hs-CRP)` | `BMI + Age_Years` | $+0.384$ ($7.8 \times 10^{-16}$) | $+0.091 \pm 0.050$ | $0.0674$ | Borderline / No |
+| **GMM (`k=2`)** | `Diastolic_BP` (mmHg) | `Age_Years + Systolic_BP` | $+2.175$ ($0.0131$) | $+0.309 \pm 0.662$ | $0.6405$ | **No** |
+| **k-Means (`k=2`)** | `Diastolic_BP` (mmHg) | `Age_Years + Systolic_BP` | $+5.363$ ($4.0 \times 10^{-14}$) | **$+2.115 \pm 0.549$** | **$0.00013$** | **Yes** |
 
 ---
 
-### 3.3 Model Interpretability & Posterior Calibration (`n = 1,055`)
+### 3.3 Truly External Clinical Diagnoses, Interpretability & Posterior Calibration (`n = 1,055`)
 
-To explain individual and cohort-level endotype assignments without surrogate approximation error, we compute model-native feature attributions for both `GMM (k=2)` (probability shift $\Delta P(C_1 \mid x)$ when each standardized biomarker is neutralized to training mean $Z = 0$) and `k-Means (k=2)` (exact additive squared Euclidean distance margin $(x_j - \mu_{0,j})^2 - (x_j - \mu_{1,j})^2$):
+#### A. Predicting Truly Unseen NHANES Clinical Diagnoses & Inflammation
 
-| Biomarker | GMM Mean $\|\Delta P(C_1)\|$ | GMM Mean $\|\Delta \text{logit}\|$ | GMM Mean $\Delta P$ in `C1` | k-Means Mean $\|\Delta d^2\|$ | k-Means Centroid Diff ($\Delta Z$) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **HbA1c (%)** | **0.1025** | **1.7918** | **+0.4140** | 1.0156 | +0.7986 |
-| **Triglycerides (mg/dL)** | **0.0799** | **1.2822** | **+0.3059** | 0.7028 | +0.6896 |
-| **BMI ($\text{kg/m}^2$)** | 0.0319 | 0.6555 | +0.0919 | **1.8736** | **+1.1956** |
-| **HDL Cholesterol (mg/dL)** | 0.0221 | 1.1377 | -0.0095 | **1.5869** | **-1.0988** |
-| **Total Cholesterol (mg/dL)** | 0.0188 | 0.4059 | +0.0027 | 0.2245 | -0.1423 |
-| **Systolic BP (mmHg)** | 0.0104 | 0.4136 | -0.0003 | 0.7191 | +0.4395 |
-
-Binning held-out test patients by predicted `GMM (k=2)` high-risk posterior probability $P(C_1 \mid x)$ confirms strong assignment certainty ($85.12\%$ of test adults have $P \ge 0.90$ or $P \le 0.10$; mean Shannon entropy $= 0.1831$ bits; only $8.15\%$ in the borderline $0.20–0.80$ band) and clear clinical risk calibration against unseen systemic inflammation (`hs-CRP >= 3.0 mg/L`) and diabetic-range dysglycemia (`HbA1c >= 6.5%`):
-
-| GMM Posterior Band $P(C_1 \mid x)$ | Test $n$ (% Cohort) | Mean Pred $P(C_1)$ | Mean Entropy (bits) | Unseen `hs-CRP` $\ge 3\text{ mg/L}$ (%) | Diabetic `HbA1c` $\ge 6.5\%$ (%) | Unseen Mean `eGFR` |
+| Unseen Clinical Outcome (Prevalence) | GMM $P(C_1 \mid x)$ AUROC [95% CI] | GMM $P(C_1)$ AUPRC [95% CI] | GMM `C1` OR (Sens/Spec) | k-Means `C1` OR (Sens/Spec) | ATP III MetS OR (Sens/Spec) | `HbA1c ≥ 6.5%` OR (Sens/Spec) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **0.00–0.20** | 785 (74.41%) | 0.0223 | 0.1228 | 32.14% | 1.66% | 102.96 |
-| **0.20–0.40** | 30 (2.84%) | 0.2791 | 0.8433 | 36.67% | 20.00% | 94.42 |
-| **0.40–0.60** | 28 (2.65%) | 0.4953 | 0.9916 | 44.44% | 46.43% | 96.15 |
-| **0.60–0.80** | 28 (2.65%) | 0.7086 | 0.8600 | 75.00% | 42.86% | 101.32 |
-| **0.80–1.00** | 184 (17.44%) | 0.9772 | 0.1069 | 55.43% | 62.50% | 96.80 |
+| **Doctor-Diagnosed Diabetes (`DIQ010`, 16.6%)** | **0.8657** [0.8371, 0.8912] | 0.5972 [0.5192, 0.6821] | 11.79 (63.4% / 87.3%) | 7.76 (83.4% / 61.0%) | 7.33 (85.7% / 55.4%) | **57.51** (70.9% / 96.0%) |
+| **Elevated `hs-CRP ≥ 3 mg/L` (37.8%)** | **0.7015** [0.6706, 0.7312] | 0.5496 [0.4986, 0.6020] | 2.76 (32.0% / 85.5%) | **4.94** (70.0% / 68.0%) | 2.58 (65.7% / 57.4%) | 2.26 (21.9% / 89.0%) |
+| **Doctor-Diagnosed Hypertension (`BPQ020`, 40.4%)** | 0.6404 [0.6081, 0.6756] | 0.5243 [0.4803, 0.5725] | 2.52 (30.5% / 85.2%) | 2.82 (61.5% / 63.9%) | **8.86** (80.5% / 68.3%) | 3.82 (25.4% / 91.9%) |
+| **CVD History (`MCQ160B-F`, 12.9%)** | 0.6097 [0.5533, 0.6617] | 0.1769 [0.1426, 0.2201] | 1.91 (31.6% / 80.4%) | 1.97 (61.0% / 55.8%) | **3.53** (76.5% / 52.3%) | 2.94 (30.2% / 87.2%) |
+
+#### B. Model-Native Biomarker Attribution & Posterior Calibration (with Wilson 95% CIs)
+* **Feature Attribution:** Neutralizing each standardized biomarker to $Z = 0$ confirms `GMM (k=2)` is driven predominantly by **`HbA1c`** (mean $|\Delta P(C_1)| = 10.25\%$, mean shift in `C1`: `+41.40%`) and **`Triglycerides`** (`7.99%`, `+30.59%` in `C1`), followed by **`BMI`** (`3.19%`), **`HDL`** (`2.21%`), **`Total Cholesterol`** (`1.88%`), and **`Systolic BP`** (`1.04%`). Exact additive squared-distance attribution confirms `k-Means (k=2)` is driven primarily by **`BMI`** (`1.8736`) and **`HDL`** (`1.5869`).
+* **Posterior Calibration on Truly Unseen Outcomes:** Across the held-out test set, $85.12\%$ receive high-confidence GMM assignments ($P \ge 0.90$ or $P \le 0.10$; mean Shannon entropy $= 0.1831$ bits). Because the middle uncertainty bands (`0.20–0.80`) contain only $n = 28–30$ patients each (`8.15%` combined), Wilson 95% CIs are wide in those bands and unseen `hs-CRP` is non-monotonic between `0.60–0.80` (`75.0%`) and `0.80–1.00` (`55.4%`):
+
+| GMM Posterior Band $P(C_1 \mid x)$ | Test $n$ (% Cohort) | Mean Entropy (bits) | Unseen Dx Diabetes % [Wilson 95% CI] | Unseen `hs-CRP ≥ 3` % [Wilson 95% CI] | Unseen Dx HTN % [Wilson 95% CI] | Unseen Dx CVD % [Wilson 95% CI] |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **0.00–0.20** | 785 (74.41%) | 0.1228 | 5.87% [4.43, 7.74] | 32.14% [28.96, 35.49] | 34.31% [31.07, 37.70] | 10.57% [8.61, 12.92] |
+| **0.20–0.40** | 30 (2.84%) | 0.8433 | 33.33% [19.23, 51.22] | 36.67% [21.87, 54.49] | 63.33% [45.51, 78.13] | 20.00% [9.51, 37.31] |
+| **0.40–0.60** | 28 (2.65%) | 0.9916 | 35.71% [20.71, 54.17] | 44.44% [27.59, 62.69] | 42.86% [26.51, 60.93] | 17.86% [7.88, 35.59] |
+| **0.60–0.80** | 28 (2.65%) | 0.8600 | 25.00% [12.68, 43.36] | 75.00% [56.64, 87.32] | 42.86% [26.51, 60.93] | 14.29% [5.70, 31.49] |
+| **0.80–1.00** | 184 (17.44%) | 0.1069 | **55.43%** [48.21, 62.43] | **55.43%** [48.21, 62.43] | **61.96%** [54.76, 68.66] | **20.65%** [15.43, 27.07] |
 
 ![Interpretability and Posterior Calibration](../figures/fig3_interpretability_and_calibration.png)
 
+#### C. Medication-Naive Sensitivity Subgroup (`Any_Cardiometabolic_Med == 0`, $n = 608$)
+Excluding participants taking diabetes, blood pressure, or cholesterol-lowering medications preserves clean cluster separation in unmedicated adults:
+* **`GMM (k=2)` (`n_C1 = 77`, `12.7%`):** Ambient 6D Silhouette rises to `0.2968`; `HbA1c` (`6.21 vs. 5.41%`, $p = 6.0 \times 10^{-6}$), `Triglycerides` (`210.0 vs. 84.8 mg/dL`, $p = 4.0 \times 10^{-21}$), and unseen `hs-CRP` (`6.95 vs. 3.38 mg/L`, $p = 1.6 \times 10^{-7}$) remain highly separated.
+* **`k-Means (k=2)` (`n_C1 = 216`, `35.5%`):** Ambient 6D Silhouette `0.2040`; `HbA1c` (`5.83 vs. 5.33%`, $p = 3.0 \times 10^{-18}$), `Triglycerides` (`143.2 vs. 77.3 mg/dL`, $p = 1.9 \times 10^{-27}$), and unseen `hs-CRP` (`5.61 vs. 2.85 mg/L`, $p = 5.5 \times 10^{-26}$).
+
 ---
 
-### 3.4 Sociodemographic Disparity Hypothesis Tests (Benjamini–Hochberg FDR Corrected)
+### 3.4 Direct Confounding Audit & Sociodemographic Disparity Tests (`n = 1,055`)
 
-| Model | Sociodemographic Variable | Hypothesis Test | Test Statistic ($df$) | Raw $p$-value | Effect Size | BH-FDR $q$-value | Significant ($q < 0.05$) |
-| :--- | :--- | :--- | :---: | :---: | :--- | :---: | :---: |
-| **k-Means (`k=2`)** | `Education_Level` | Pearson $\chi^2$ | $29.1989$ ($4$) | $7.12 \times 10^{-6}$ | $\text{Cramér's } V = 0.1546$ | **$0.000036$** | **Yes** |
-| **k-Means (`k=2`)** | `Age_Years` | Kruskal–Wallis | $17.1296$ ($1$) | $3.49 \times 10^{-5}$ | $\text{ANOVA } F = 17.71$ | **$0.000087$** | **Yes** |
-| **k-Means (`k=2`)** | `Income_Poverty_Ratio` | Kruskal–Wallis | $11.4612$ ($1$) | $7.11 \times 10^{-4}$ | $\text{ANOVA } F = 12.74$ | **$0.001184$** | **Yes** |
-| **k-Means (`k=2`)** | `Race_Ethnicity` | Pearson $\chi^2$ | $15.2783$ ($5$) | $9.24 \times 10^{-3}$ | $\text{Cramér's } V = 0.0987$ | **$0.011546$** | **Yes** |
-| **k-Means (`k=2`)** | `Gender` | Pearson $\chi^2$ | $6.3748$ ($1$) | $1.16 \times 10^{-2}$ | $\text{Cramér's } V = 0.0714$ | **$0.011575$** | **Yes** |
-| **GMM (`k=2`)** | `Education_Level` | Pearson $\chi^2$ | $35.0402$ ($4$) | $4.56 \times 10^{-7}$ | $\text{Cramér's } V = 0.1716$ | **$0.000002$** | **Yes** |
-| **GMM (`k=2`)** | `Age_Years` | Kruskal–Wallis | $16.1715$ ($1$) | $5.79 \times 10^{-5}$ | $\text{ANOVA } F = 16.42$ | **$0.000145$** | **Yes** |
-| **GMM (`k=2`)** | `Income_Poverty_Ratio` | Kruskal–Wallis | $9.0872$ ($1$) | $2.57 \times 10^{-3}$ | $\text{ANOVA } F = 11.02$ | **$0.004290$** | **Yes** |
-| **GMM (`k=2`)** | `Race_Ethnicity` | Pearson $\chi^2$ | $13.6829$ ($5$) | $1.78 \times 10^{-2}$ | $\text{Cramér's } V = 0.0907$ | **$0.022193$** | **Yes** |
-| **GMM (`k=2`)** | `Gender` | Pearson $\chi^2$ | $1.7469$ ($1$) | $1.86 \times 10^{-1}$ | $\text{Cramér's } V = 0.0266$ | $0.186261$ | No |
-| **GMM (`k=3`, BIC)** | `Education_Level` | Pearson $\chi^2$ | $32.4702$ ($8$) | $7.67 \times 10^{-5}$ | $\text{Cramér's } V = 0.1078$ | **$0.000384$** | **Yes** |
-| **GMM (`k=3`, BIC)** | `Age_Years` | Kruskal–Wallis | $17.4346$ ($2$) | $1.64 \times 10^{-4}$ | $\text{ANOVA } F = 9.35$ | **$0.000409$** | **Yes** |
-| **GMM (`k=3`, BIC)** | `Income_Poverty_Ratio` | Kruskal–Wallis | $7.4685$ ($2$) | $2.39 \times 10^{-2}$ | $\text{ANOVA } F = 4.24$ | **$0.039818$** | **Yes** |
-| **GMM (`k=3`, BIC)** | `Race_Ethnicity` | Pearson $\chi^2$ | $17.4014$ ($10$) | $6.59 \times 10^{-2}$ | $\text{Cramér's } V = 0.0592$ | $0.082427$ | No |
-| **GMM (`k=3`, BIC)** | `Gender` | Pearson $\chi^2$ | $1.1935$ ($2$) | $5.51 \times 10^{-1}$ | $\text{Cramér's } V = 0.0000$ | $0.550591$ | No |
-| **Autoencoder (`k=2`)** | `Age_Years` | Kruskal–Wallis | $16.0741$ ($1$) | $6.09 \times 10^{-5}$ | $\text{ANOVA } F = 18.21$ | **$0.000305$** | **Yes** |
-| **Autoencoder (`k=2`)** | `Gender` | Pearson $\chi^2$ | $3.2930$ ($1$) | $6.96 \times 10^{-2}$ | $\text{Cramér's } V = 0.0466$ | $0.173940$ | No |
-| **Autoencoder (`k=2`)** | `Race_Ethnicity` | Pearson $\chi^2$ | $4.6199$ ($5$) | $4.64 \times 10^{-1}$ | $\text{Cramér's } V = 0.0000$ | $0.610767$ | No |
-| **Autoencoder (`k=2`)** | `Education_Level` | Pearson $\chi^2$ | $3.4299$ ($4$) | $4.89 \times 10^{-1}$ | $\text{Cramér's } V = 0.0000$ | $0.610767$ | No |
-| **Autoencoder (`k=2`)** | `Income_Poverty_Ratio` | Kruskal–Wallis | $0.0049$ ($1$) | $9.44 \times 10^{-1}$ | $\text{ANOVA } F = 0.01$ | $0.944241$ | No |
+#### A. Non-Circular Confounding Test: Demographics-Only Logistic Regression (Train `n = 2,460` → Held-Out Test `n = 1,055`)
+
+| Target High-Risk Partition | Predictor Feature Set | Test AUROC [95% CI] | Test AUPRC [95% CI] | McFadden Pseudo-$R^2$ |
+| :--- | :--- | :---: | :---: | :---: |
+| **GMM (`k=2`) `C1`** | SES, Race & Sex Only *(No Age)* | **0.5992** [0.5554, 0.6387] | 0.2895 [0.2444, 0.3520] | **0.0199** (2.0%) |
+| **GMM (`k=2`) `C1`** | All Sociodemographics *(+ Age)* | **0.6316** [0.5936, 0.6681] | 0.3021 [0.2582, 0.3638] | **0.0340** (3.4%) |
+| **k-Means (`k=2`) `C1`** | SES, Race & Sex Only *(No Age)* | **0.6144** [0.5826, 0.6476] | 0.5557 [0.5108, 0.6013] | **0.0279** (2.8%) |
+| **k-Means (`k=2`) `C1`** | All Sociodemographics *(+ Age)* | **0.6292** [0.5973, 0.6574] | 0.5764 [0.5314, 0.6226] | **0.0366** (3.7%) |
+| **Baseline: `NCEP ATP III MetS`** | SES, Race & Sex Only *(No Age)* | 0.5971 [0.5639, 0.6303] | 0.6123 [0.5711, 0.6601] | 0.0210 (2.1%) |
+| **Baseline: `NCEP ATP III MetS`** | All Sociodemographics *(+ Age)* | **0.7372** [0.7087, 0.7648] | 0.7085 [0.6616, 0.7533] | **0.1254** (12.5%) |
+| **Baseline: `HbA1c ≥ 6.5%`** | All Sociodemographics *(+ Age)* | 0.7027 [0.6656, 0.7442] | 0.2556 [0.2066, 0.3216] | 0.0757 (7.6%) |
+
+Sociodemographics explain only **2.0%–3.7%** of variance in unsupervised cluster assignment (AUROC `0.60–0.63`)—less than half the demographic predictability of standard clinical rules (`NCEP ATP III MetS` AUROC `0.7372`, $R^2 = 12.5\%$; `HbA1c ≥ 6.5%` AUROC `0.7027`, $R^2 = 7.6\%$, driven largely by age).
+
+#### B. Univariate Sociodemographic Disparity Tests (BH-FDR & Unified Variance Explained $V^2$ / $\epsilon^2$)
+
+| Model | Sociodemographic Variable | Test | Statistic ($df$) | Effect Size | Variance Explained ($V^2$ or $\epsilon^2$) | BH-FDR $q$-value | Significant ($q < 0.05$) |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **k-Means (`k=2`)** | `Education_Level` | $\chi^2$ | 29.1989 (4) | $V = 0.1546$ | **0.0239** | **$0.000036$** | **Yes** |
+| **k-Means (`k=2`)** | `Age_Years` | KW | 17.1296 (1) | $\epsilon^2 = 0.0163$ | **0.0163** | **$0.000087$** | **Yes** |
+| **k-Means (`k=2`)** | `Income_Poverty_Ratio` | KW | 11.4612 (1) | $\epsilon^2 = 0.0124$ | **0.0124** | **$0.001184$** | **Yes** |
+| **k-Means (`k=2`)** | `Race_Ethnicity` | $\chi^2$ | 15.2783 (5) | $V = 0.0987$ | **0.0097** | **$0.011546$** | **Yes** |
+| **k-Means (`k=2`)** | `Gender` | $\chi^2$ | 6.3748 (1) | $V = 0.0714$ | **0.0051** | **$0.011575$** | **Yes** |
+| **GMM (`k=2`)** | `Education_Level` | $\chi^2$ | 35.0402 (4) | $V = 0.1716$ | **0.0294** | **$0.000002$** | **Yes** |
+| **GMM (`k=2`)** | `Age_Years` | KW | 16.1715 (1) | $\epsilon^2 = 0.0153$ | **0.0153** | **$0.000145$** | **Yes** |
+| **GMM (`k=2`)** | `Income_Poverty_Ratio` | KW | 9.0872 (1) | $\epsilon^2 = 0.0098$ | **0.0098** | **$0.004290$** | **Yes** |
+| **GMM (`k=2`)** | `Race_Ethnicity` | $\chi^2$ | 13.6829 (5) | $V = 0.0907$ | **0.0082** | **$0.022193$** | **Yes** |
+| **GMM (`k=2`)** | `Gender` | $\chi^2$ | 1.7469 (1) | $V = 0.0266$ | 0.0007 | $0.186261$ | No |
 
 ---
 
 ### 3.5 NHANES Complex Survey-Weighted Sensitivity Analysis (`WTSAFPRP` / `SDMVSTRA` / `SDMVPSU`)
-Applying CDC fasting subsample weights (`WTSAFPRP`) and Taylor-series linearized variance estimation across masked variance strata (`SDMVSTRA`) and primary sampling units (`SDMVPSU`) confirms that unweighted test-set prevalence slightly overestimates the high-risk cluster share (reflecting NHANES oversampling of older and minority subpopulations), while preserving substantive clinical stratification:
+Because applying survey design weights solely to a 30% held-out subset is an approximate design-based estimate, we report **both** the full fasting domain (`N = 3,515`, locked training models applied across the complete NHANES domain) and the held-out test subset (`n = 1,055`):
 
-| Model | Phenotype Cluster | Unweighted Test $n$ (%) | Survey-Weighted National Prevalence (%) | Linearized SE (%) | Weighted 95% Confidence Interval |
+| Scope | Model (High-Risk `C1` / MetS) | Unweighted $n$ (%) | Survey-Weighted Prevalence (%) | Linearized SE (%) | Weighted 95% CI |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **k-Means (`k=2`)** | `C0` (Lower Risk) | 566 (53.65%) | **58.73%** | 2.03% | [54.74%, 62.71%] |
-| **k-Means (`k=2`)** | `C1` (Adiposity/Low-HDL Risk) | 489 (46.35%) | **41.27%** | 2.03% | [37.29%, 45.26%] |
-| **GMM (`k=2`)** | `C0` (Cardiometabolically Healthy) | 832 (78.86%) | **83.47%** | 1.76% | [80.01%, 86.92%] |
-| **GMM (`k=2`)** | `C1` (Severe Cardiometabolic Endotype) | 223 (21.14%) | **16.53%** | 1.76% | [13.08%, 19.99%] |
+| **Full Fasting Domain (`N = 3,515`)** | **GMM (`k=2`) `C1`** | 700 (19.91%) | **16.14%** | 1.29% | [13.61%, 18.66%] |
+| **Full Fasting Domain (`N = 3,515`)** | **k-Means (`k=2`) `C1`** | 1,583 (45.04%) | **40.19%** | 1.60% | [37.06%, 43.31%] |
+| **Full Fasting Domain (`N = 3,515`)** | **Baseline: `NCEP ATP III MetS`** | 1,688 (48.02%) | **43.94%** | 1.51% | [40.98%, 46.91%] |
+| **Held-Out Test Subset (Approx, `n = 1,055`)** | **GMM (`k=2`) `C1`** | 223 (21.14%) | 16.53% | 1.76% | [13.08%, 19.99%] |
+| **Held-Out Test Subset (Approx, `n = 1,055`)** | **k-Means (`k=2`) `C1`** | 489 (46.35%) | 41.27% | 2.03% | [37.29%, 45.26%] |
+| **Held-Out Test Subset (Approx, `n = 1,055`)** | **Baseline: `NCEP ATP III MetS`** | 542 (51.37%) | 44.88% | 2.44% | [40.09%, 49.67%] |
 
 ![Sociodemographic Survey-Weighted Disparities](../figures/fig4_sociodemographic_disparities_weighted.png)
 
 ---
 
-## 4. Synthesis, Limitations & Clinical Translation Requirements
+## 4. Synthesis, Honest Limitations & Clinical Translation Requirements
 
-1. **Answer to Research Question:** Unsupervised clustering of continuous NHANES biomarkers discovers **genuine, externally validated cardiometabolic endotypes** rather than merely reproducing demographic categories—evidenced by massive physiological separation on both clustered markers ($H = 87.2–401.5$) and unseen renal/inflammatory markers (`hs-CRP` $p = 2.2 \times 10^{-13}$, `eGFR` $p = 0.041$), contrasted against small sociodemographic effect sizes ($\text{Cramér's } V \le 0.172$). However, because educational attainment ($q = 2.3 \times 10^{-6}$), income-to-poverty ratio ($q = 0.0043$), and race/ethnicity ($q = 0.0222$) remain significantly associated with high-risk endotype membership, downstream clinical deployment must audit subgroup calibration and avoid conflating structural socioeconomic risk exposure with biological determinism.
-2. **Model Selection Recommendation:** For low-dimensional ($6\text{D}$) continuous clinical biomarker panels, **full-covariance Gaussian Mixture Models (`GMM`)** and **Euclidean `k-Means`** provide superior stability, posterior calibration, interpretability, and external clinical validity compared to unregularized neural autoencoders, which can hallucinate high latent Silhouette scores on pure noise.
-3. **What This Model Cannot Do & Clinical Prerequisites:** Because NHANES is cross-sectional, these endotypes **cannot predict longitudinal clinical endpoints** (such as 10-year major adverse cardiovascular events, renal progression, or mortality) and **cannot establish causal effects** of socioeconomic deprivation or medication use (e.g., statins, insulin, antihypertensives). Before any similar phenotyping tool could be considered for clinical decision support, it would require (i) external validation in independent longitudinal cohorts with hard cardiovascular/renal outcomes, (ii) explicit adjustment for pharmacotherapy and non-fasting laboratory variability, (iii) prospective subgroup fairness calibration across age, sex, and socioeconomic strata, and (iv) formal regulatory evaluation as Software as a Medical Device (SaMD).
+1. **Answer to Research Question:** Unsupervised clustering of continuous NHANES biomarkers discovers **physiologically distinct cardiometabolic phenotypes rather than demographic proxies**—confirmed non-circularly by demographics-only logistic regression (AUROC `0.60–0.63`, pseudo-$R^2 = 2.0\%–3.7\%$, lower than standard `NCEP ATP III MetS` at `0.74` / `12.5%`), BMI/age-adjusted elevation in unseen `hs-CRP` (`GMM` $p = 0.0136$, `k-Means` $p = 5.3 \times 10^{-5}$), strong discrimination for unseen doctor-diagnosed diabetes (AUROC `0.866`), and persistence in medication-naive adults (`n = 608`). Yet statistically significant social gradients ($q < 0.05$) persist across education, income, and race/ethnicity, underscoring that structural socioeconomic risk shapes biological burden.
+2. **Honest Assessment vs. Clinical Baselines:** Benchmarking against simple clinical rules reveals an essential caveat: **`GMM (k=2)` does not beat a 1-line ADA rule (`HbA1c ≥ 6.5%`) in 6D Silhouette (`p = 0.7508`, `ARI = 0.5044`)**, fails the 6D Silhouette permutation null (`p = 0.6436`) because heavy-tailed `HbA1c`/`Triglycerides` marginals mimic a core-vs-tail split (even though it strongly passes the `BIC` permutation null at `p = 0.0099`), and underperforms `NCEP ATP III MetS` on unseen hypertension and CVD odds ratios. Its primary added value over hard binary cutoffs is **continuous, calibrated multi-biomarker posterior uncertainty** capturing non-diabetic hypertriglyceridemic risk without relying on medication history. Meanwhile, unregularized deep autoencoders fail stability (`1%` $\ge 0.75$) and hallucinate high latent Silhouette scores on permuted noise.
+3. **What This Model Cannot Do & Clinical Prerequisites:** Because NHANES is cross-sectional, these phenotypes **cannot predict longitudinal endpoints** (e.g., 10-year MACE, CKD progression, or mortality), **do not isolate age-independent renal impairment** (unadjusted `eGFR` differences vanish after adjusting for age, $p = 0.923$), and **cannot establish causal pathways**. Clinical translation would require (i) external validation in longitudinal cohorts with adjudicated cardiovascular/renal events, (ii) non-fasting laboratory calibration and explicit pharmacotherapy modeling, (iii) prospective subgroup fairness calibration, and (iv) formal Software as a Medical Device (SaMD) regulatory evaluation.
 
 ---
 
@@ -178,5 +214,6 @@ Applying CDC fasting subsample weights (`WTSAFPRP`) and Taylor-series linearized
 
 1. Centers for Disease Control and Prevention (CDC), National Center for Health Statistics (NCHS). *National Health and Nutrition Examination Survey Data (NHANES 2017–March 2020 Pre-Pandemic Cycle)*. Hyattsville, MD: U.S. Department of Health and Human Services, 2021.
 2. L. A. Inker et al., "New Creatinine- and Cystatin C–Based Equations to Estimate GFR without Race," *New England Journal of Medicine*, vol. 385, no. 19, pp. 1737–1749, 2021.
-3. C. Hennig, "Cluster-wise assessment of cluster stability," *Computational Statistics & Data Analysis*, vol. 52, no. 1, pp. 258–271, 2007.
-4. Y. Benjamini and Y. Hochberg, "Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing," *Journal of the Royal Statistical Society: Series B*, vol. 57, no. 1, pp. 289–300, 1995.
+3. S. M. Grundy et al., "Diagnosis and Management of the Metabolic Syndrome: An American Heart Association/National Heart, Lung, and Blood Institute Scientific Statement (NCEP ATP III)," *Circulation*, vol. 112, no. 17, pp. 2735–2752, 2005.
+4. C. Hennig, "Cluster-wise assessment of cluster stability," *Computational Statistics & Data Analysis*, vol. 52, no. 1, pp. 258–271, 2007.
+5. Y. Benjamini and Y. Hochberg, "Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing," *Journal of the Royal Statistical Society: Series B*, vol. 57, no. 1, pp. 289–300, 1995.

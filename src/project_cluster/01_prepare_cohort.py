@@ -22,14 +22,17 @@ TEST_SIZE = 0.30
 DATA_DIR = Path("data")
 RAW_CSV_PATH = DATA_DIR / "Nhanes_Phenotype_Analytical_Matrix.csv"
 SURVEY_CACHE_PATH = DATA_DIR / "nhanes_survey_weights_cache.parquet"
+CLINICAL_OUTCOMES_CACHE_PATH = DATA_DIR / "nhanes_clinical_outcomes_cache.parquet"
 ARTIFACTS_DIR = Path("artifacts") / "prepared"
 
-CDC_P_DEMO_URL = (
-    "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_DEMO.xpt"
-)
-CDC_P_TRIGLY_URL = (
-    "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles/P_TRIGLY.xpt"
-)
+CDC_BASE_URL = "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/2017/DataFiles"
+CDC_P_DEMO_URL = f"{CDC_BASE_URL}/P_DEMO.xpt"
+CDC_P_TRIGLY_URL = f"{CDC_BASE_URL}/P_TRIGLY.xpt"
+CDC_P_DIQ_URL = f"{CDC_BASE_URL}/P_DIQ.xpt"
+CDC_P_BPQ_URL = f"{CDC_BASE_URL}/P_BPQ.xpt"
+CDC_P_MCQ_URL = f"{CDC_BASE_URL}/P_MCQ.xpt"
+CDC_P_BMX_URL = f"{CDC_BASE_URL}/P_BMX.xpt"
+CDC_P_GLU_URL = f"{CDC_BASE_URL}/P_GLU.xpt"
 
 BIOMARKERS = [
     "HbA1c_Percent",
@@ -85,6 +88,89 @@ def load_survey_design_weights(cache_path: Path) -> pd.DataFrame:
     return survey_df
 
 
+def load_external_clinical_outcomes(cache_path: Path) -> pd.DataFrame:
+    """
+    Retrieve unseen CDC NHANES 2017-March 2020 clinical diagnoses (diabetes, hypertension,
+    CVD), medication status, waist circumference, and fasting glucose for external
+    validation, NCEP ATP III baseline comparison, and medication-naive sensitivity checks.
+    """
+    if cache_path.exists():
+        print(f"Loading cached NHANES external clinical outcomes from {cache_path}...")
+        return pd.read_parquet(cache_path)
+
+    print("Fetching NHANES 2017-March 2020 external clinical & medication files from CDC...")
+    diq = pd.read_sas(CDC_P_DIQ_URL, format="xport")[["SEQN", "DIQ010", "DIQ050", "DIQ070"]]
+    bpq = pd.read_sas(CDC_P_BPQ_URL, format="xport")[
+        ["SEQN", "BPQ020", "BPQ050A", "BPQ080", "BPQ090D", "BPQ100D"]
+    ]
+    mcq = pd.read_sas(CDC_P_MCQ_URL, format="xport")[
+        ["SEQN", "MCQ160B", "MCQ160C", "MCQ160D", "MCQ160E", "MCQ160F"]
+    ]
+    bmx = pd.read_sas(CDC_P_BMX_URL, format="xport")[["SEQN", "BMXWAIST"]]
+    glu = pd.read_sas(CDC_P_GLU_URL, format="xport")[["SEQN", "LBXGLU"]]
+
+    out = (
+        diq.merge(bpq, on="SEQN", how="outer")
+        .merge(mcq, on="SEQN", how="outer")
+        .merge(bmx, on="SEQN", how="outer")
+        .merge(glu, on="SEQN", how="outer")
+        .rename(columns={"SEQN": "ID", "BMXWAIST": "Waist_cm", "LBXGLU": "Fasting_Glucose"})
+    )
+    out["ID"] = out["ID"].astype("int64")
+
+    out["Dx_Diabetes"] = np.where(
+        out["DIQ010"] == 1.0, 1.0, np.where(out["DIQ010"].isin([2.0, 3.0]), 0.0, np.nan)
+    )
+    out["Dx_Hypertension"] = np.where(
+        out["BPQ020"] == 1.0, 1.0, np.where(out["BPQ020"] == 2.0, 0.0, np.nan)
+    )
+    out["Dx_High_Cholesterol"] = np.where(
+        out["BPQ080"] == 1.0, 1.0, np.where(out["BPQ080"] == 2.0, 0.0, np.nan)
+    )
+
+    cvd_cols = ["MCQ160B", "MCQ160C", "MCQ160D", "MCQ160E", "MCQ160F"]
+    any_cvd_yes = (out[cvd_cols] == 1.0).any(axis=1)
+    any_cvd_valid = out[cvd_cols].isin([1.0, 2.0]).any(axis=1)
+    out["Dx_CVD"] = np.where(any_cvd_yes, 1.0, np.where(any_cvd_valid, 0.0, np.nan))
+
+    out["Med_Diabetes"] = np.where(
+        (out["DIQ050"] == 1.0) | (out["DIQ070"] == 1.0),
+        1.0,
+        np.where(out["DIQ010"].isin([1.0, 2.0, 3.0]), 0.0, np.nan),
+    )
+    out["Med_BP"] = np.where(
+        out["BPQ050A"] == 1.0, 1.0, np.where(out["BPQ020"].isin([1.0, 2.0]), 0.0, np.nan)
+    )
+    out["Med_Cholesterol"] = np.where(
+        out["BPQ100D"] == 1.0, 1.0, np.where(out["BPQ080"].isin([1.0, 2.0]), 0.0, np.nan)
+    )
+    med_cols = ["Med_Diabetes", "Med_BP", "Med_Cholesterol"]
+    out["Any_Cardiometabolic_Med"] = np.where(
+        (out[med_cols] == 1.0).any(axis=1),
+        1.0,
+        np.where(out[med_cols].notna().all(axis=1), 0.0, np.nan),
+    )
+
+    keep = [
+        "ID",
+        "Waist_cm",
+        "Fasting_Glucose",
+        "Dx_Diabetes",
+        "Dx_Hypertension",
+        "Dx_High_Cholesterol",
+        "Dx_CVD",
+        "Med_Diabetes",
+        "Med_BP",
+        "Med_Cholesterol",
+        "Any_Cardiometabolic_Med",
+    ]
+    out = out[keep]
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    out.to_parquet(cache_path, index=False)
+    print(f"Cached external clinical outcomes to {cache_path}")
+    return out
+
+
 def load_and_clean_matrix(csv_path: Path) -> pd.DataFrame:
     """Load the curated NHANES matrix, clean spurious columns, and attach survey weights."""
     if not csv_path.exists():
@@ -115,6 +201,12 @@ def load_and_clean_matrix(csv_path: Path) -> pd.DataFrame:
     if missing_survey_cols:
         survey_df = load_survey_design_weights(SURVEY_CACHE_PATH)
         df = df.merge(survey_df[["ID"] + missing_survey_cols], on="ID", how="left")
+
+    # Attach unseen NHANES clinical outcomes & medication flags (never used for clustering)
+    if "Dx_Diabetes" not in df.columns:
+        outcomes_df = load_external_clinical_outcomes(CLINICAL_OUTCOMES_CACHE_PATH)
+        new_cols = [c for c in outcomes_df.columns if c == "ID" or c not in df.columns]
+        df = df.merge(outcomes_df[new_cols], on="ID", how="left")
 
     return df
 

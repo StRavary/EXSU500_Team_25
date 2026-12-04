@@ -183,7 +183,13 @@ def load_artifacts():
     return {
         "test_df": test_df,
         "perf_df": _read_csv("test_internal_metrics.csv", EVAL_DIR),
+        "paired_df": _read_csv("test_paired_silhouette_diffs.csv", EVAL_DIR),
+        "ari_df": _read_csv("test_intermodel_ari.csv", EVAL_DIR),
         "profiles_df": _read_csv("test_clinical_biomarker_profiles.csv", EVAL_DIR),
+        "adj_df": _read_csv("test_adjusted_clinical_validation.csv", EVAL_DIR),
+        "ext_df": _read_csv("test_external_clinical_outcomes.csv", EVAL_DIR),
+        "demo_logreg_df": _read_csv("test_demographics_only_logreg.csv", EVAL_DIR),
+        "med_sens_df": _read_csv("test_medication_sensitivity.csv", EVAL_DIR),
         "disp_df": _read_csv("test_sociodemographic_disparities.csv", EVAL_DIR),
         "w_prev_df": _read_csv("test_survey_weighted_prevalence.csv", EVAL_DIR),
         "w_strata_df": _read_csv("test_survey_weighted_disparities.csv", EVAL_DIR),
@@ -506,31 +512,55 @@ def main():
         st.markdown("---")
         c_cal, c_imp = st.columns(2)
         with c_cal:
-            st.markdown("#### GMM Posterior Probability Calibration vs. Clinical Pathology")
+            st.markdown("#### GMM Posterior Calibration vs. Unseen Clinical Outcomes (Wilson 95% CIs)")
             if art["cal_df"] is not None:
                 cal_plot = art["cal_df"].dropna(subset=["mean_pred_prob"])
                 fig_cal = go.Figure()
-                fig_cal.add_trace(
-                    go.Scatter(
-                        x=cal_plot["posterior_band"],
-                        y=cal_plot["elevated_crp_pct"],
-                        mode="lines+markers",
-                        name="Unseen Elevated hs-CRP ≥ 3 mg/L (%)",
-                        line=dict(color="#d95f02", width=3),
+                if "unseen_dx_diabetes_pct" in cal_plot.columns:
+                    fig_cal.add_trace(
+                        go.Scatter(
+                            x=cal_plot["posterior_band"],
+                            y=cal_plot["unseen_dx_diabetes_pct"],
+                            error_y=dict(
+                                type="data",
+                                symmetric=False,
+                                array=cal_plot["unseen_dx_diabetes_ci95_high"] - cal_plot["unseen_dx_diabetes_pct"],
+                                arrayminus=cal_plot["unseen_dx_diabetes_pct"] - cal_plot["unseen_dx_diabetes_ci95_low"],
+                            ),
+                            mode="lines+markers",
+                            name="Unseen Dx Diabetes (DIQ010)",
+                            line=dict(color="#2b5c8f", width=3),
+                        )
                     )
-                )
-                fig_cal.add_trace(
-                    go.Scatter(
-                        x=cal_plot["posterior_band"],
-                        y=cal_plot["diabetic_hba1c_pct"],
-                        mode="lines+markers",
-                        name="Diabetic-Range HbA1c ≥ 6.5% (%)",
-                        line=dict(color="#2b5c8f", width=3, dash="dash"),
+                if "unseen_elevated_crp_pct" in cal_plot.columns:
+                    fig_cal.add_trace(
+                        go.Scatter(
+                            x=cal_plot["posterior_band"],
+                            y=cal_plot["unseen_elevated_crp_pct"],
+                            error_y=dict(
+                                type="data",
+                                symmetric=False,
+                                array=cal_plot["unseen_elevated_crp_ci95_high"] - cal_plot["unseen_elevated_crp_pct"],
+                                arrayminus=cal_plot["unseen_elevated_crp_pct"] - cal_plot["unseen_elevated_crp_ci95_low"],
+                            ),
+                            mode="lines+markers",
+                            name="Unseen Elevated hs-CRP ≥ 3 mg/L",
+                            line=dict(color="#d95f02", width=3),
+                        )
                     )
-                )
+                if "unseen_dx_hypertension_pct" in cal_plot.columns:
+                    fig_cal.add_trace(
+                        go.Scatter(
+                            x=cal_plot["posterior_band"],
+                            y=cal_plot["unseen_dx_hypertension_pct"],
+                            mode="lines+markers",
+                            name="Unseen Dx Hypertension (BPQ020)",
+                            line=dict(color="#1b9e77", width=2.5, dash="dash"),
+                        )
+                    )
                 fig_cal.update_layout(
                     xaxis_title="Predicted GMM High-Risk Posterior Band P(C1 | x)",
-                    yaxis_title="Observed Clinical Prevalence (%)",
+                    yaxis_title="Observed Unseen Clinical Rate (%)",
                     height=350,
                 )
                 st.plotly_chart(fig_cal, use_container_width=True)
@@ -555,13 +585,28 @@ def main():
                 st.plotly_chart(fig_imp, use_container_width=True)
                 st.dataframe(art["gmm_imp_df"], use_container_width=True, hide_index=True)
 
+        if art["ext_df"] is not None:
+            st.markdown("#### Unseen Clinical Diagnoses & Baseline Comparison (AUROC / AUPRC / Odds Ratios)")
+            st.dataframe(art["ext_df"], use_container_width=True, hide_index=True)
+        if art["adj_df"] is not None:
+            st.markdown("#### Covariate-Adjusted Unseen Biomarker Checks (Age & BMI Adjustment)")
+            st.dataframe(art["adj_df"], use_container_width=True, hide_index=True)
+        if art["med_sens_df"] is not None:
+            st.markdown("#### Medication-Naive Sensitivity Subgroup (No Diabetes, BP, or Lipid Meds)")
+            st.dataframe(art["med_sens_df"], use_container_width=True, hide_index=True)
+
     # --------------------------------------------------------------------------
     # TAB 3: Sociodemographic & Survey Fairness
     # --------------------------------------------------------------------------
     with tab3:
         st.subheader(
-            "Sociodemographic Disparity Audits (BH-FDR Corrected) & Survey Weighting"
+            "Direct Confounding Audit (Demographics-Only Logistic Regression) & Disparity Tests"
         )
+        if art["demo_logreg_df"] is not None:
+            st.markdown("#### Can Sociodemographics Alone Reconstruct Cluster Membership? (Train → Held-Out Test)")
+            st.dataframe(art["demo_logreg_df"], use_container_width=True, hide_index=True)
+
+        st.markdown("#### Sociodemographic Disparity Hypothesis Tests (BH-FDR & Variance Explained V² / ε²)")
         if art["disp_df"] is not None:
             st.dataframe(art["disp_df"], use_container_width=True, hide_index=True)
 
@@ -628,9 +673,15 @@ def main():
             )
             st.plotly_chart(fig_boot, use_container_width=True)
 
-        st.subheader("Held-Out Test Set Internal Metrics with 95% Bootstrap CIs (n = 1,055)")
+        st.subheader("Held-Out Test Set Internal Metrics: Clinical Baselines & Models (n = 1,055)")
         if art["perf_df"] is not None:
             st.dataframe(art["perf_df"], use_container_width=True, hide_index=True)
+        if art["paired_df"] is not None:
+            st.markdown("#### Paired Bootstrap Silhouette Differences (300x)")
+            st.dataframe(art["paired_df"], use_container_width=True, hide_index=True)
+        if art["ari_df"] is not None:
+            st.markdown("#### Inter-Model & Clinical Baseline Agreement (Adjusted Rand Index)")
+            st.dataframe(art["ari_df"], use_container_width=True, hide_index=True)
 
 
 if __name__ == "__main__":

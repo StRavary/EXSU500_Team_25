@@ -1,0 +1,9 @@
+target_cluster,feature_set,test_auroc,test_auroc_ci95_low,test_auroc_ci95_high,test_auprc,test_auprc_ci95_low,test_auprc_ci95_high,mcfadden_pseudo_r2
+GMM (k=2) C1,All Sociodemographics (Age + Sex + Race + Edu + Income),0.6316,0.5936,0.6681,0.3021,0.2582,0.3638,0.034
+GMM (k=2) C1,"SES, Race & Sex Only (Excluding Age)",0.5992,0.5554,0.6387,0.2895,0.2444,0.352,0.0199
+k-Means (k=2) C1,All Sociodemographics (Age + Sex + Race + Edu + Income),0.6292,0.5973,0.6574,0.5764,0.5314,0.6226,0.0366
+k-Means (k=2) C1,"SES, Race & Sex Only (Excluding Age)",0.6144,0.5826,0.6476,0.5557,0.5108,0.6013,0.0279
+Baseline: NCEP ATP III MetS,All Sociodemographics (Age + Sex + Race + Edu + Income),0.7372,0.7087,0.7648,0.7085,0.6616,0.7533,0.1254
+Baseline: NCEP ATP III MetS,"SES, Race & Sex Only (Excluding Age)",0.5971,0.5639,0.6303,0.6123,0.5711,0.6601,0.021
+Baseline: HbA1c >= 6.5%,All Sociodemographics (Age + Sex + Race + Edu + Income),0.7027,0.6656,0.7442,0.2556,0.2066,0.3216,0.0757
+Baseline: HbA1c >= 6.5%,"SES, Race & Sex Only (Excluding Age)",0.5652,0.5106,0.6143,0.1932,0.1536,0.2403,0.0062

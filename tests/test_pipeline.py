@@ -112,6 +112,50 @@ def test_app_input_validation_catches_invalid_values():
     assert len(errs) >= 3
 
 
+def test_wilson_ci_bounds():
+    mod04 = _load_mod("04_evaluate_test_and_disparities.py")
+    lo, hi = mod04.wilson_ci(15, 30)
+    assert 30.0 < lo < 50.0 < hi < 70.0
+    lo0, hi0 = mod04.wilson_ci(0, 50)
+    assert lo0 == 0.0 and 0.0 < hi0 < 10.0
+
+
+def test_clinical_rule_baselines():
+    mod04 = _load_mod("04_evaluate_test_and_disparities.py")
+    df = pd.DataFrame(
+        {
+            "Gender": ["Male", "Female"],
+            "HbA1c_Percent": [5.2, 7.4],
+            "BMI": [22.0, 34.0],
+            "Waist_cm": [82.0, 99.0],
+            "Triglycerides": [80.0, 210.0],
+            "HDL_Cholesterol": [60.0, 42.0],
+            "Systolic_BP": [112.0, 142.0],
+            "Diastolic_BP": [70.0, 90.0],
+            "Fasting_Glucose": [88.0, 145.0],
+            "Med_Diabetes": [0.0, 1.0],
+            "Med_BP": [0.0, 1.0],
+            "Med_Cholesterol": [0.0, 0.0],
+        }
+    )
+    rules = mod04.compute_clinical_rule_baselines(df)
+    assert rules["rule_hba1c_65"].tolist() == [0, 1]
+    assert rules["rule_bmi_30"].tolist() == [0, 1]
+    assert rules["rule_atp3_mets"].tolist() == [0, 1]
+
+
+def test_ols_coef_t_test_recovers_slope():
+    mod04 = _load_mod("04_evaluate_test_and_disparities.py")
+    rng = np.random.default_rng(123)
+    x = rng.normal(size=200)
+    z = rng.normal(size=200)
+    y = 1.0 + 2.5 * x - 0.8 * z + rng.normal(scale=0.1, size=200)
+    X = np.column_stack([np.ones(200), x, z])
+    beta, se, p_val = mod04.ols_coef_t_test(y, X, coef_idx=1)
+    assert abs(beta - 2.5) < 0.05
+    assert se > 0 and p_val < 1e-20
+
+
 def test_cli_help_runs_cleanly():
     res = subprocess.run(
         [sys.executable, "-m", "project_cluster.cli", "--help"],

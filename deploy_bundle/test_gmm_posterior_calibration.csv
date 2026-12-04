@@ -1,6 +1,6 @@
-posterior_band,n_patients,cohort_pct,mean_pred_prob,mean_entropy_bits,elevated_crp_pct,diabetic_hba1c_pct,mean_egfr
-0.00-0.20,785,74.41,0.0223,0.1228,32.14,1.66,102.96
-0.20-0.40,30,2.84,0.2791,0.8433,36.67,20.0,94.42
-0.40-0.60,28,2.65,0.4953,0.9916,44.44,46.43,96.15
-0.60-0.80,28,2.65,0.7086,0.86,75.0,42.86,101.32
-0.80-1.00,184,17.44,0.9772,0.1069,55.43,62.5,96.8
+posterior_band,n_patients,cohort_pct,mean_pred_prob,mean_entropy_bits,unseen_dx_diabetes_pct,unseen_dx_diabetes_ci95_low,unseen_dx_diabetes_ci95_high,unseen_dx_hypertension_pct,unseen_dx_hypertension_ci95_low,unseen_dx_hypertension_ci95_high,unseen_dx_cvd_pct,unseen_dx_cvd_ci95_low,unseen_dx_cvd_ci95_high,unseen_elevated_crp_pct,unseen_elevated_crp_ci95_low,unseen_elevated_crp_ci95_high,internal_hba1c_ge65_pct,internal_hba1c_ge65_ci95_low,internal_hba1c_ge65_ci95_high,mean_egfr
+0.00-0.20,785,74.41,0.0223,0.1228,5.87,4.43,7.74,34.31,31.07,37.7,10.57,8.61,12.92,32.14,28.96,35.49,1.66,0.97,2.81,102.96
+0.20-0.40,30,2.84,0.2791,0.8433,33.33,19.23,51.22,63.33,45.51,78.13,20.0,9.51,37.31,36.67,21.87,54.49,20.0,9.51,37.31,94.42
+0.40-0.60,28,2.65,0.4953,0.9916,35.71,20.71,54.17,42.86,26.51,60.93,17.86,7.88,35.59,44.44,27.59,62.69,46.43,29.53,64.19,96.15
+0.60-0.80,28,2.65,0.7086,0.86,25.0,12.68,43.36,42.86,26.51,60.93,14.29,5.7,31.49,75.0,56.64,87.32,42.86,26.51,60.93,101.32
+0.80-1.00,184,17.44,0.9772,0.1069,55.43,48.21,62.43,61.96,54.76,68.66,20.65,15.43,27.07,55.43,48.21,62.43,62.5,55.32,69.17,96.8

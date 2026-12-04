@@ -1,0 +1,6 @@
+model_a,model_b,obs_delta_sil,delta_sil_ci95_low,delta_sil_ci95_high,paired_p_sil,obs_delta_db,delta_db_ci95_low,delta_db_ci95_high
+GMM (k=2),k-Means (k=2),0.0795,0.0606,0.104,0.0066,0.2034,0.0634,0.3176
+GMM (k=2),"Autoencoder (k=2, 2D)",0.1493,0.1231,0.1752,0.0066,-0.4817,-0.7346,-0.2396
+GMM (k=2),Baseline: NCEP ATP III MetS,0.1614,0.1394,0.1882,0.0066,-0.5225,-0.7215,-0.3401
+GMM (k=2),Baseline: HbA1c >= 6.5%,-0.004,-0.0268,0.0176,0.7508,0.3973,0.2681,0.5363
+k-Means (k=2),Baseline: NCEP ATP III MetS,0.0819,0.0703,0.0942,0.0066,-0.7259,-0.9148,-0.5728
