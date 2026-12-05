@@ -50,11 +50,11 @@ Data are extracted from the public-domain **CDC/NCHS NHANES 2017–March 2020 Pr
 
 ### A. Training/Validation Stability & Permutation Null Benchmarks (`n = 2,460`)
 
-| Model Family | Selected Config | 5-Fold Val Silhouette | Bootstrap Jaccard (100x) | Resamples $\ge 0.75$ | Perm Null $p$ (6D Sil) | Perm Null $p$ (BIC covariance check) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **k-Means** | `k = 2, n_init = 50` | $0.1764 \pm 0.0167$ | $0.8824 \pm 0.1357$ *(95% CI: `[0.29, 0.98]`)* | 94.0% | **0.0396** | — |
-| **GMM** | `k = 2, cov = full` | $0.2633 \pm 0.0038$ | **$0.9349 \pm 0.0384$** *(95% CI: `[0.84, 0.99]`)* | **100.0%** | 0.6436 *(heavy-tail confound)* | $p \le 0.01$ (`1/101`, `35,544` vs. `37,893`) |
-| **Autoencoder** | `k = 2, dim = 2` | $0.6131 \pm 0.1528$ *(latent)* | $0.3955 \pm 0.1169$ | 1.0% | 0.9109 *(2D: 0.9802)* | — |
+| Model Family | Selected Config | 5-Fold Val Silhouette | Bootstrap Jaccard (100x) | Resamples $\ge 0.75$ | High-Risk `C1` Jaccard (% $\ge 0.75$) | Perm Null $p$ (6D Sil) | Perm Null $p$ (BIC covariance check) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **k-Means** | `k = 2, n_init = 50` | $0.1764 \pm 0.0167$ | $0.8824 \pm 0.1357$ *(95% CI: `[0.29, 0.98]`)* | 94.0% | `0.8642` (95%; 2.5th pct `0.01`) | **0.0396** | — |
+| **GMM** | `k = 2, cov = full` | $0.2633 \pm 0.0038$ | **$0.9349 \pm 0.0384$** *(95% CI: `[0.84, 0.99]`)* | **100.0%** | **`0.8964`** (98%; 2.5th pct `0.76`) | 0.6436 *(heavy-tail confound)* | $p \le 0.01$ (`1/101`, `35,544` vs. `37,893`) |
+| **Autoencoder** | `k = 2, dim = 2` | $0.6131 \pm 0.1528$ *(latent)* | $0.3955 \pm 0.1169$ | 1.0% | `0.3348` (0%) | 0.9109 *(2D: 0.9802)* | — |
 
 ### B. Held-Out Test Benchmarks: Clinical Baselines vs. Unsupervised Models (`n = 1,055`)
 
@@ -72,7 +72,7 @@ Data are extracted from the public-domain **CDC/NCHS NHANES 2017–March 2020 Pr
 * **Skewness & Log-Transform Sensitivity (post hoc):** Comparing $k=1$ vs. $k=2$ BIC on real data shows over half of raw GMM's BIC gain reflects heavy-tailed skewness (`Train ΔBIC`: `+5,149` raw vs. `+1,982` after `log(TG, HbA1c)`), yet a $k=2$ partition still survives log transformation (`Test ΔBIC = +780`, `ARI = 0.3759` with raw GMM, `DIQ010` AUROC `0.8942`, `hs-CRP` AUROC `0.7308`). This check was added after the primary results; the raw-standardized GMM selected on training CV stays the primary model, since switching on these test AUROCs would be model selection on the test set.
 * **Covariate-Adjusted & Medication-Naive External Validity:** Unadjusted `eGFR` separation for GMM (`p = 0.041`) fails BH-FDR (`q = 0.0548`) and **vanishes after age adjustment (`p = 0.923`)**; conversely, **unseen `log1p(hs-CRP)` elevation persists after adjusting for BMI and Age** (`GMM` $p = 0.0136$; `k-Means` $p = 5.3 \times 10^{-5}$) and remains strongly elevated in **medication-naive adults (`n = 608`)** (`GMM`: `6.95 vs. 3.38 mg/L`, $p = 1.6 \times 10^{-7}$; `k-Means`: `5.61 vs. 2.85 mg/L`, $p = 5.5 \times 10^{-26}$).
 * **Direct Confounding Audit:** Demographics-only logistic regression (SES, race, sex) achieves held-out **AUROC = `0.5992 [0.5554, 0.6387]`** (pseudo-$R^2 = 2.0\%$) for `GMM C1` and **`0.6144`** ($2.8\%$) for `k-Means C1` (`0.6316` / `0.6292` including Age). Without age, the clusters are about as demographically predictable as the clinical rules (`NCEP ATP III MetS` `0.5971`, `HbA1c ≥ 6.5%` `0.5652`); the rules' higher all-demographics AUROCs come from age. Biological clusters are **not** demographic proxies, though significant BH-FDR gradients ($q < 0.05$) persist across education ($V^2 = 2.9\%$), income ($\epsilon^2 = 1.0\%$), and race/ethnicity ($V^2 = 0.8\%$).
-* **ATP III Comparison Caveat:** ATP III counts BP, lipid and diabetes medication as criteria, and NHANES asks about BP/diabetes medication only after a "yes" to the diagnosis question, so ATP III's hypertension and diabetes odds ratios are partly built in. A measurement-only ATP III variant is reported in `test_external_clinical_outcomes.csv` for a non-circular comparison.
+* **ATP III Comparison Caveat:** ATP III counts BP, lipid and diabetes medication as criteria, and NHANES asks about BP/diabetes medication only after a "yes" to the diagnosis question, so ATP III's hypertension and diabetes odds ratios are partly built in. Without medication terms, ATP III's hypertension OR falls from `8.86` to `2.94 [2.28, 3.80]` and its CVD OR from `3.53` to `2.44 [1.70, 3.52]`, overlapping `GMM C1` (`2.52`, `1.91`) and `k-Means C1` (`2.82`, `1.97`).
 * **Approximate Survey-Weighted Prevalence (`N = 3,515` analytical cohort; variance from cohort rows only, no reweighting for complete-case exclusion):** **`16.14% ± 1.29%`** (`95%` CI: `13.61%–18.66%`) for `GMM C1`, **`40.19% ± 1.60%`** for `k-Means C1`, and **`43.94% ± 1.51%`** for `NCEP ATP III MetS`.
 
 ---
