@@ -66,44 +66,66 @@ def plot_fig1_benchmarks_and_stability() -> None:
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.3))
 
-    # Panel A: 5-Fold CV Silhouette vs k
+    # Panel A: 5-Fold CV Silhouette vs k, all families in the same ambient 6D space.
+    # The Autoencoder's latent-space Silhouette (its selection metric) is not comparable
+    # with the other families' 6D values, so it is drawn faintly and labelled as such.
+    has_ambient = "mean_val_silhouette_ambient" in cv_df.columns
+    ae_2d = cv_df[(cv_df["model_family"] == "Autoencoder") & (cv_df["bottleneck_dim"] == 2.0)]
+    ae_3d = cv_df[(cv_df["model_family"] == "Autoencoder") & (cv_df["bottleneck_dim"] == 3.0)]
+    mean_col = "mean_val_silhouette_ambient" if has_ambient else "mean_val_silhouette"
+    sd_col = "sd_val_silhouette_ambient" if has_ambient else "sd_val_silhouette"
     series = [
-        ("k-Means", cv_df[cv_df["model_family"] == "k-Means"], COLOR_LOW, "o", "-"),
-        ("GMM (full cov)", cv_df[cv_df["model_family"] == "GMM"], COLOR_HIGH, "s", "-"),
-        (
-            "Autoencoder (2D latent)",
-            cv_df[(cv_df["model_family"] == "Autoencoder") & (cv_df["bottleneck_dim"] == 2.0)],
-            COLOR_AE,
-            "^",
-            "--",
-        ),
-        (
-            "Autoencoder (3D latent)",
-            cv_df[(cv_df["model_family"] == "Autoencoder") & (cv_df["bottleneck_dim"] == 3.0)],
-            "#1b9e77",
-            "D",
-            ":",
-        ),
+        ("k-Means", cv_df[cv_df["model_family"] == "k-Means"], COLOR_LOW, "o", "-", 1.0),
+        ("GMM (full cov)", cv_df[cv_df["model_family"] == "GMM"], COLOR_HIGH, "s", "-", 1.0),
     ]
-    for label, sub, color, marker, ls in series:
+    if has_ambient:
+        series += [
+            ("Autoencoder 2D (6D Silhouette)", ae_2d, COLOR_AE, "^", "--", 1.0),
+            ("Autoencoder 3D (6D Silhouette)", ae_3d, "#1b9e77", "D", ":", 1.0),
+        ]
+    for label, sub, color, marker, ls, alpha in series:
         sub = sub.sort_values("k")
         ax1.errorbar(
             sub["k"],
-            sub["mean_val_silhouette"],
-            yerr=sub["sd_val_silhouette"],
+            sub[mean_col],
+            yerr=sub[sd_col],
             label=label,
             color=color,
             marker=marker,
             linestyle=ls,
             linewidth=1.8,
             capsize=3,
+            alpha=alpha,
+        )
+    # Latent-space values: shown for transparency, visually de-emphasised
+    for label, sub, color, marker in [
+        ("Autoencoder 2D (latent space, not comparable)", ae_2d, COLOR_AE, "^"),
+        ("Autoencoder 3D (latent space, not comparable)", ae_3d, "#1b9e77", "D"),
+    ]:
+        sub = sub.sort_values("k")
+        ax1.plot(
+            sub["k"],
+            sub["mean_val_silhouette"],
+            color=color,
+            marker=marker,
+            markerfacecolor="none",
+            linestyle=(0, (1, 3)),
+            linewidth=1.0,
+            alpha=0.45,
+            label=label,
         )
     ax1.set_xticks([2, 3, 4, 5, 6])
     ax1.set_xlabel("Number of Clusters (k)")
-    ax1.set_ylabel("5-Fold Validation Silhouette (Mean ± SD)")
+    ax1.set_ylabel(
+        "5-Fold Validation Silhouette, 6D Space (Mean ± SD)"
+        if has_ambient
+        else "5-Fold Validation Silhouette (Mean ± SD)"
+    )
     ax1.set_title("A. 5-Fold CV Cluster Selection (Train n = 2,460)")
     ax1.grid(axis="y", alpha=0.25)
-    ax1.legend(frameon=False, fontsize=8.5, loc="upper right")
+    ax1.legend(
+        frameon=False, fontsize=7.0, ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.14)
+    )
 
     # Panel B: 100-Bootstrap Jaccard Stability
     order = ["GMM", "k-Means", "Autoencoder"]
@@ -122,18 +144,23 @@ def plot_fig1_benchmarks_and_stability() -> None:
     ax2.axhline(0.75, color="#c0392b", linestyle="--", linewidth=1.4, label="Hennig Stability Threshold (0.75)")
     for idx, m in enumerate(order, start=1):
         row = stab_df[stab_df["model_family"] == m].iloc[0]
-        pct75 = f" ({row['boot_jaccard_pct_ge75']:.0f}% ≥0.75)" if "boot_jaccard_pct_ge75" in row else ""
+        pct75 = f" · {row['boot_jaccard_pct_ge75']:.0f}%≥.75" if "boot_jaccard_pct_ge75" in row else ""
+        c1_txt = (
+            f"\nC1 {row['boot_jaccard_C1_mean']:.3f} · {row['boot_jaccard_C1_pct_ge75']:.0f}%≥.75"
+            if "boot_jaccard_C1_mean" in row and pd.notna(row["boot_jaccard_C1_mean"])
+            else ""
+        )
         if m == "GMM" and "perm_p_bic" in row and pd.notna(row["perm_p_bic"]):
-            lbl_txt = f"Mean: {row['boot_jaccard_mean']:.3f}{pct75}\nSil p={row['perm_p_ambient']:.3f} | BIC p={row['perm_p_bic']:.3f}"
+            lbl_txt = f"Mean {row['boot_jaccard_mean']:.3f}{pct75}{c1_txt}\nSil p={row['perm_p_ambient']:.3f}\nBIC p≤{row['perm_p_bic']:.3f}"
         else:
-            lbl_txt = f"Mean: {row['boot_jaccard_mean']:.3f}{pct75}\nSil Null p={row['perm_p_ambient']:.3f}"
+            lbl_txt = f"Mean {row['boot_jaccard_mean']:.3f}{pct75}{c1_txt}\nSil p={row['perm_p_ambient']:.3f}"
         ax2.text(
             idx,
             0.11,
             lbl_txt,
             ha="center",
             va="bottom",
-            fontsize=7.6,
+            fontsize=6.8,
             bbox=dict(boxstyle="round,pad=0.25", facecolor="white", edgecolor="#cccccc", alpha=0.92),
         )
     ax2.set_ylim(0.08, 1.06)
@@ -328,7 +355,7 @@ def plot_fig3_interpretability_and_calibration() -> None:
     ax2.set_xlabel("Predicted GMM High-Risk Posterior Band P(C1 | x)")
     ax2.set_ylabel("Unseen Clinical Outcome Rate (% ± Wilson 95% CI)")
     ax2.set_ylim(0, 108)
-    ax2.set_title("B. GMM Posterior Calibration vs. Unseen Outcomes (n = 1,055)")
+    ax2.set_title("B. Unseen Outcome Rates by GMM Posterior Band (n = 1,055)")
     ax2.grid(axis="y", alpha=0.25)
 
     h1, l1 = ax2.get_legend_handles_labels()
@@ -344,6 +371,16 @@ def plot_fig4_sociodemographic_disparities() -> None:
     """2-panel figure: Unweighted vs NHANES Survey-Weighted High-Risk GMM (k=2) C1 Prevalence by Education & Race."""
     w_df = pd.read_csv(EVAL_DIR / "test_survey_weighted_disparities.csv")
     gmm_w = w_df[w_df["model"] == "GMM (k=2)"].copy()
+
+    # Panel titles are computed from the (unweighted) BH-FDR disparity tests, not hard-coded
+    disp_df = pd.read_csv(EVAL_DIR / "test_sociodemographic_disparities.csv")
+
+    def _test_label(var: str) -> str:
+        r = disp_df[(disp_df["model"] == "GMM (k=2)") & (disp_df["variable"] == var)]
+        if r.empty:
+            return ""
+        r = r.iloc[0]
+        return f"({r['effect_size']}, unweighted q = {r['fdr_q_value']:.2g})"
 
     edu_order = [
         "Less than 9th grade",
@@ -377,7 +414,7 @@ def plot_fig4_sociodemographic_disparities() -> None:
     ax1.set_yticklabels(edu_short)
     ax1.invert_yaxis()
     ax1.set_xlabel("High-Risk Endotype (GMM C1) Prevalence (%)")
-    ax1.set_title("A. Educational Attainment (Cramér's V = 0.172, q = 2.3e-6)")
+    ax1.set_title(f"A. Educational Attainment {_test_label('Education_Level')}", fontsize=9.5)
     ax1.grid(axis="x", alpha=0.25)
     ax1.legend(frameon=False, fontsize=8.3, loc="lower right")
 
@@ -395,9 +432,12 @@ def plot_fig4_sociodemographic_disparities() -> None:
     ax2.set_yticks(y_r)
     ax2.set_yticklabels(race_labels)
     ax2.invert_yaxis()
-    ax2.set_xlim(0, 38)
+    ax2.set_xlim(
+        0,
+        float(np.nanmax(race_sub[["cluster_1_unweighted_pct", "cluster_1_weighted_pct"]].to_numpy())) * 1.25,
+    )
     ax2.set_xlabel("High-Risk Endotype (GMM C1) Prevalence (%)")
-    ax2.set_title("B. Race / Ethnicity (Cramér's V = 0.091, q = 0.022)")
+    ax2.set_title(f"B. Race / Ethnicity {_test_label('Race_Ethnicity')}", fontsize=9.5)
     ax2.grid(axis="x", alpha=0.25)
     ax2.legend(frameon=True, facecolor="white", edgecolor="#dddddd", fontsize=8.2, loc="lower right")
 

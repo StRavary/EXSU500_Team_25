@@ -185,3 +185,39 @@ def test_cli_help_runs_cleanly():
     assert res.returncode == 0
     assert "cardiometabolic-pheno" in res.stdout
     assert "figures" in res.stdout
+
+
+def test_table1_one_row_per_continuous_variable_across_groups():
+    mod01 = _load_mod("01_prepare_cohort.py")
+    a = pd.DataFrame({"Age_Years": [30.0, 40.0, np.nan], "Gender": ["Male", "Female", "Male"]})
+    b = pd.DataFrame({"Age_Years": [50.0, 60.0], "Gender": ["Female", "Female"]})
+    t1 = mod01.summarise_characteristics({"A": a, "B": b})
+    age_rows = t1[t1["variable"] == "Age_Years"]
+    # Different missing counts per group must not split the variable into several rows
+    assert len(age_rows) == 1
+    assert "missing n=1" in age_rows["A"].iloc[0]
+    assert "missing n=0" in age_rows["B"].iloc[0]
+
+
+def test_atp3_measurement_only_ignores_medication():
+    mod04 = _load_mod("04_evaluate_test_and_disparities.py")
+    # Measured values all normal, but every medication flag is on
+    df = pd.DataFrame(
+        {
+            "Gender": ["Male"],
+            "HbA1c_Percent": [5.2],
+            "BMI": [24.0],
+            "Waist_cm": [90.0],
+            "Triglycerides": [100.0],
+            "HDL_Cholesterol": [55.0],
+            "Systolic_BP": [115.0],
+            "Diastolic_BP": [70.0],
+            "Fasting_Glucose": [90.0],
+            "Med_Cholesterol": [1.0],
+            "Med_BP": [1.0],
+            "Med_Diabetes": [1.0],
+        }
+    )
+    rules = mod04.compute_clinical_rule_baselines(df)
+    assert rules["rule_atp3_mets"][0] == 1  # guideline counts medication: 3 criteria met
+    assert rules["rule_atp3_measurement_only"][0] == 0  # measurements alone: 0 criteria

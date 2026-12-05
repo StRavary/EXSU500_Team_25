@@ -2,9 +2,13 @@
 02_train_and_tune.py
 Five-fold cross-validation and hyperparameter tuning on the training set (n = 2,460)
 across k in {2, 3, 4, 5, 6} for:
-  1. k-Means (baseline floor, k-means++, 50 restarts)
+  1. k-Means (classical geometric model, k-means++, 50 restarts)
   2. Gaussian Mixture Models (full covariance EM, BIC + internal metrics)
   3. Undercomplete Autoencoder + Latent k-Means (bottleneck dim in {2, 3}, 5 seeds)
+
+The non-optional trivial baselines (HbA1c >= 6.5%, BMI >= 30, NCEP ATP III MetS)
+are fixed clinical rules with no tunable parameters and are evaluated in
+04_evaluate_test_and_disparities.py.
 """
 
 from pathlib import Path
@@ -168,6 +172,7 @@ def run_cv_kmeans(X: np.ndarray, strata: np.ndarray) -> pd.DataFrame:
                     "fold": fold_idx,
                     "val_silhouette": sil,
                     "val_davies_bouldin": db,
+                    "val_silhouette_ambient": sil,
                     "val_bic": np.nan,
                     "train_recon_mse": np.nan,
                 }
@@ -203,6 +208,7 @@ def run_cv_gmm(X: np.ndarray, strata: np.ndarray) -> pd.DataFrame:
                     "fold": fold_idx,
                     "val_silhouette": sil,
                     "val_davies_bouldin": db,
+                    "val_silhouette_ambient": sil,
                     "val_bic": val_bic,
                     "train_recon_mse": np.nan,
                 }
@@ -233,8 +239,11 @@ def run_cv_autoencoder(X: np.ndarray, strata: np.ndarray) -> pd.DataFrame:
                     )
                     km.fit(Z_tr)
                     val_labels = km.predict(Z_val)
-                    # Evaluate internal separation in the latent space
+                    # Evaluate internal separation in the latent space (selection rule)
                     sil, db = compute_internal_metrics(Z_val, val_labels)
+                    # Also record ambient 6D Silhouette so all three families can be
+                    # compared in the same space (reported only; not used for selection)
+                    sil_amb, _ = compute_internal_metrics(X_val, val_labels)
                     records.append(
                         {
                             "model_family": "Autoencoder",
@@ -245,6 +254,7 @@ def run_cv_autoencoder(X: np.ndarray, strata: np.ndarray) -> pd.DataFrame:
                             "fold": fold_idx,
                             "val_silhouette": sil,
                             "val_davies_bouldin": db,
+                            "val_silhouette_ambient": sil_amb,
                             "val_bic": np.nan,
                             "train_recon_mse": recon_mse,
                         }
@@ -292,6 +302,8 @@ def main() -> None:
         .agg(
             mean_val_silhouette=("val_silhouette", "mean"),
             sd_val_silhouette=("val_silhouette", "std"),
+            mean_val_silhouette_ambient=("val_silhouette_ambient", "mean"),
+            sd_val_silhouette_ambient=("val_silhouette_ambient", "std"),
             mean_val_db=("val_davies_bouldin", "mean"),
             sd_val_db=("val_davies_bouldin", "std"),
             mean_val_bic=("val_bic", "mean"),
@@ -305,7 +317,9 @@ def main() -> None:
     print("\n=== 5-Fold Cross-Validation Summary (Training Set) ===")
     print(summary.to_string(index=False))
 
-    # Select best k per model family (highest mean validation Silhouette; BIC tie-breaker for GMM)
+    # Select best config per model family: highest mean validation Silhouette (latent space for
+    # the Autoencoder), Davies-Bouldin as tie-breaker. This pre-specified rule is kept unchanged;
+    # GMM validation BIC is reported alongside for the k=3 sensitivity analysis.
     best_configs = {}
     for family in ["k-Means", "GMM", "Autoencoder"]:
         sub = summary[summary["model_family"] == family].copy()
