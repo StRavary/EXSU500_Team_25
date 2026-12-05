@@ -188,6 +188,8 @@ def load_artifacts():
         "profiles_df": _read_csv("test_clinical_biomarker_profiles.csv", EVAL_DIR),
         "adj_df": _read_csv("test_adjusted_clinical_validation.csv", EVAL_DIR),
         "ext_df": _read_csv("test_external_clinical_outcomes.csv", EVAL_DIR),
+        "paired_auc_df": _read_csv("test_paired_auroc_vs_single_biomarker.csv", EVAL_DIR),
+        "skew_sens_df": _read_csv("test_log_gmm_skew_sensitivity.csv", EVAL_DIR),
         "demo_logreg_df": _read_csv("test_demographics_only_logreg.csv", EVAL_DIR),
         "med_sens_df": _read_csv("test_medication_sensitivity.csv", EVAL_DIR),
         "disp_df": _read_csv("test_sociodemographic_disparities.csv", EVAL_DIR),
@@ -585,8 +587,11 @@ def main():
                 st.plotly_chart(fig_imp, use_container_width=True)
                 st.dataframe(art["gmm_imp_df"], use_container_width=True, hide_index=True)
 
+        if art["paired_auc_df"] is not None:
+            st.markdown("#### Paired Bootstrap AUROC: GMM P(C1) vs. Single Continuous Biomarkers")
+            st.dataframe(art["paired_auc_df"], use_container_width=True, hide_index=True)
         if art["ext_df"] is not None:
-            st.markdown("#### Unseen Clinical Diagnoses & Baseline Comparison (AUROC / AUPRC / Odds Ratios)")
+            st.markdown("#### Unseen Clinical Diagnoses & Baseline Comparison (AUROC, Wilson & Woolf 95% CIs)")
             st.dataframe(art["ext_df"], use_container_width=True, hide_index=True)
         if art["adj_df"] is not None:
             st.markdown("#### Covariate-Adjusted Unseen Biomarker Checks (Age & BMI Adjustment)")
@@ -679,6 +684,9 @@ def main():
         if art["paired_df"] is not None:
             st.markdown("#### Paired Bootstrap Silhouette Differences (300x)")
             st.dataframe(art["paired_df"], use_container_width=True, hide_index=True)
+        if art["skew_sens_df"] is not None:
+            st.markdown("#### GMM Skewness & k=1 vs. k=2 BIC Sensitivity (Raw vs. Log-Transformed TG & HbA1c)")
+            st.dataframe(art["skew_sens_df"], use_container_width=True, hide_index=True)
         if art["ari_df"] is not None:
             st.markdown("#### Inter-Model & Clinical Baseline Agreement (Adjusted Rand Index)")
             st.dataframe(art["ari_df"], use_container_width=True, hide_index=True)

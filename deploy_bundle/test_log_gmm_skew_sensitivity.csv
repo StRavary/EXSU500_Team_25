@@ -1,0 +1,3 @@
+preprocessing,train_bic_k1,train_bic_k2,train_delta_bic_k1_to_k2,test_bic_k1,test_bic_k2,test_delta_bic_k1_to_k2,test_sil_space,test_c1_n,ari_with_raw_gmm,ari_with_hba1c_65,auroc_dx_diabetes,auroc_crp_ge3
+Raw Standardized (Primary),40692.83,35543.69,5149.14,17153.96,15435.61,1718.35,0.2566,223,1.0,0.5044,0.8657,0.7015
+"Log(TG, HbA1c) + Standardized",39970.24,37988.27,1981.97,17345.98,16565.68,780.3,0.1958,317,0.3759,0.4304,0.8942,0.7308

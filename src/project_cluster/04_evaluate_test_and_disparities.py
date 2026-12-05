@@ -128,6 +128,60 @@ def wilson_ci(successes: int, total: int, z: float = 1.959963984540054) -> tuple
     )
 
 
+def woolf_or_ci(tp: int, fn: int, tn: int, fp: int, z: float = 1.959963984540054) -> tuple[float, float, float]:
+    """Haldane-Anscombe corrected Odds Ratio and Woolf 95% CI."""
+    a, b, c, d = tp + 0.5, fp + 0.5, fn + 0.5, tn + 0.5
+    or_val = (a * d) / (b * c)
+    se_log = np.sqrt(1.0 / a + 1.0 / b + 1.0 / c + 1.0 / d)
+    lo = float(np.exp(np.log(or_val) - z * se_log))
+    hi = float(np.exp(np.log(or_val) + z * se_log))
+    return round(float(or_val), 2), round(lo, 2), round(hi, 2)
+
+
+def paired_bootstrap_auroc_diff(
+    y_true: np.ndarray,
+    score_a: np.ndarray,
+    score_b: np.ndarray,
+    n_boot: int = N_AUC_BOOTSTRAP,
+    seed: int = BASE_SEED,
+) -> dict[str, float]:
+    """Paired bootstrap 95% CI and two-sided p-value for AUROC(A) - AUROC(B)."""
+    y_true = np.asarray(y_true, dtype=int)
+    score_a = np.asarray(score_a, dtype=np.float64)
+    score_b = np.asarray(score_b, dtype=np.float64)
+    obs_a = float(roc_auc_score(y_true, score_a))
+    obs_b = float(roc_auc_score(y_true, score_b))
+    obs_diff = obs_a - obs_b
+
+    rng = np.random.default_rng(seed)
+    n = len(y_true)
+    diffs = []
+    for _ in range(n_boot):
+        idx = rng.integers(0, n, size=n)
+        yt = y_true[idx]
+        if len(np.unique(yt)) < 2:
+            continue
+        diffs.append(
+            float(roc_auc_score(yt, score_a[idx]) - roc_auc_score(yt, score_b[idx]))
+        )
+    d_arr = np.asarray(diffs)
+    p_val = float(
+        2.0
+        * min(
+            (np.sum(d_arr <= 0) + 1) / (len(d_arr) + 1),
+            (np.sum(d_arr >= 0) + 1) / (len(d_arr) + 1),
+        )
+    )
+    return {
+        "auroc_a": round(obs_a, 4),
+        "auroc_b": round(obs_b, 4),
+        "delta_auroc": round(obs_diff, 4),
+        "delta_ci95_low": round(float(np.quantile(d_arr, 0.025)), 4),
+        "delta_ci95_high": round(float(np.quantile(d_arr, 0.975)), 4),
+        "paired_p": round(min(1.0, p_val), 4),
+    }
+
+
 def compute_clinical_rule_baselines(df: pd.DataFrame) -> dict[str, np.ndarray]:
     """
     Compute non-optional clinical threshold baselines (Section 5.1):
@@ -619,6 +673,8 @@ def export_deploy_bundle(
         (EVAL_DIR / "test_clinical_biomarker_profiles.csv", DEPLOY_DIR / "test_clinical_biomarker_profiles.csv"),
         (EVAL_DIR / "test_adjusted_clinical_validation.csv", DEPLOY_DIR / "test_adjusted_clinical_validation.csv"),
         (EVAL_DIR / "test_external_clinical_outcomes.csv", DEPLOY_DIR / "test_external_clinical_outcomes.csv"),
+        (EVAL_DIR / "test_paired_auroc_vs_single_biomarker.csv", DEPLOY_DIR / "test_paired_auroc_vs_single_biomarker.csv"),
+        (EVAL_DIR / "test_log_gmm_skew_sensitivity.csv", DEPLOY_DIR / "test_log_gmm_skew_sensitivity.csv"),
         (EVAL_DIR / "test_demographics_only_logreg.csv", DEPLOY_DIR / "test_demographics_only_logreg.csv"),
         (EVAL_DIR / "test_medication_sensitivity.csv", DEPLOY_DIR / "test_medication_sensitivity.csv"),
         (EVAL_DIR / "test_sociodemographic_disparities.csv", DEPLOY_DIR / "test_sociodemographic_disparities.csv"),
@@ -1000,6 +1056,7 @@ def main() -> None:
             {
                 "outcome": out_label,
                 "predictor": "GMM P(C1 | x) [continuous]",
+                "threshold": "continuous",
                 "n_valid": int(len(sub_o)),
                 "prevalence_pct": round(float(y_true.mean() * 100.0), 2),
                 "auroc": gmm_auc["auroc"],
@@ -1009,18 +1066,53 @@ def main() -> None:
                 "auprc_ci95_low": gmm_auc["auprc_ci95_low"],
                 "auprc_ci95_high": gmm_auc["auprc_ci95_high"],
                 "sensitivity_pct": None,
+                "sens_ci95": None,
                 "specificity_pct": None,
+                "spec_ci95": None,
                 "odds_ratio": None,
+                "or_ci95": None,
             }
         )
 
-        # Binary comparisons: GMM C1, k-Means C1, ATP III MetS, HbA1c >= 6.5%, BMI >= 30
-        for p_label, p_col in [
-            ("GMM (k=2) C1", "cluster_gmm"),
-            ("k-Means (k=2) C1", "cluster_kmeans"),
-            ("Baseline: NCEP ATP III MetS", "baseline_atp3_mets"),
-            ("Baseline: HbA1c >= 6.5%", "baseline_hba1c_65"),
-            ("Baseline: BMI >= 30", "baseline_bmi_30"),
+        # Single continuous biomarker comparator matching each outcome
+        single_bm_map = {
+            "Dx_Diabetes": ("HbA1c_Percent", "Single Biomarker: HbA1c (%) [continuous]"),
+            "Dx_Hypertension": ("Systolic_BP", "Single Biomarker: Systolic BP [continuous]"),
+            "Dx_CVD": ("HbA1c_Percent", "Single Biomarker: HbA1c (%) [continuous]"),
+            "_crp_ge3": ("BMI", "Single Biomarker: BMI [continuous]"),
+        }
+        if out_col in single_bm_map:
+            bm_col, bm_label = single_bm_map[out_col]
+            bm_auc = bootstrap_auc_auprc_ci(y_true, sub_o[bm_col].to_numpy(), seed=BASE_SEED + 5)
+            ext_rows.append(
+                {
+                    "outcome": out_label,
+                    "predictor": bm_label,
+                    "threshold": "continuous",
+                    "n_valid": int(len(sub_o)),
+                    "prevalence_pct": round(float(y_true.mean() * 100.0), 2),
+                    "auroc": bm_auc["auroc"],
+                    "auroc_ci95_low": bm_auc["auroc_ci95_low"],
+                    "auroc_ci95_high": bm_auc["auroc_ci95_high"],
+                    "auprc": bm_auc["auprc"],
+                    "auprc_ci95_low": bm_auc["auprc_ci95_low"],
+                    "auprc_ci95_high": bm_auc["auprc_ci95_high"],
+                    "sensitivity_pct": None,
+                    "sens_ci95": None,
+                    "specificity_pct": None,
+                    "spec_ci95": None,
+                    "odds_ratio": None,
+                    "or_ci95": None,
+                }
+            )
+
+        # Binary comparisons with Wilson 95% CIs (Sens/Spec) & Woolf 95% CIs (OR)
+        for p_label, p_col, thresh_str in [
+            ("GMM (k=2) C1", "cluster_gmm", "MAP P(C1) >= 0.50"),
+            ("k-Means (k=2) C1", "cluster_kmeans", "Nearest centroid"),
+            ("Baseline: NCEP ATP III MetS", "baseline_atp3_mets", ">= 3 of 5 criteria"),
+            ("Baseline: HbA1c >= 6.5%", "baseline_hba1c_65", "HbA1c >= 6.5%"),
+            ("Baseline: BMI >= 30", "baseline_bmi_30", "BMI >= 30 kg/m^2"),
         ]:
             pred = sub_o[p_col].to_numpy(dtype=int)
             tp = int(((pred == 1) & (y_true == 1)).sum())
@@ -1028,12 +1120,15 @@ def main() -> None:
             tn = int(((pred == 0) & (y_true == 0)).sum())
             fp = int(((pred == 1) & (y_true == 0)).sum())
             sens = round(tp / (tp + fn) * 100.0, 2) if (tp + fn) > 0 else None
+            sens_lo, sens_hi = wilson_ci(tp, tp + fn)
             spec = round(tn / (tn + fp) * 100.0, 2) if (tn + fp) > 0 else None
-            odds_r = round(((tp + 0.5) * (tn + 0.5)) / ((fp + 0.5) * (fn + 0.5)), 2)
+            spec_lo, spec_hi = wilson_ci(tn, tn + fp)
+            odds_r, or_lo, or_hi = woolf_or_ci(tp, fn, tn, fp)
             ext_rows.append(
                 {
                     "outcome": out_label,
                     "predictor": p_label,
+                    "threshold": thresh_str,
                     "n_valid": int(len(sub_o)),
                     "prevalence_pct": round(float(y_true.mean() * 100.0), 2),
                     "auroc": None,
@@ -1043,13 +1138,125 @@ def main() -> None:
                     "auprc_ci95_low": None,
                     "auprc_ci95_high": None,
                     "sensitivity_pct": sens,
+                    "sens_ci95": f"[{sens_lo:.2f}, {sens_hi:.2f}]",
                     "specificity_pct": spec,
+                    "spec_ci95": f"[{spec_lo:.2f}, {spec_hi:.2f}]",
                     "odds_ratio": odds_r,
+                    "or_ci95": f"[{or_lo:.2f}, {or_hi:.2f}]",
                 }
             )
 
     ext_df = pd.DataFrame(ext_rows)
     ext_df.to_csv(EVAL_DIR / "test_external_clinical_outcomes.csv", index=False)
+
+    # Paired bootstrap AUROC differences: GMM P(C1) vs. Single Continuous Biomarkers
+    paired_auc_rows = []
+    for out_col, out_label, bm_col, bm_label in [
+        ("Dx_Diabetes", "Doctor-Diagnosed Diabetes (DIQ010)", "HbA1c_Percent", "HbA1c (%)"),
+        ("_crp_ge3", "Elevated hs-CRP >= 3 mg/L", "BMI", "BMI (kg/m^2)"),
+        ("Dx_Hypertension", "Doctor-Diagnosed Hypertension (BPQ020)", "Systolic_BP", "Systolic BP (mmHg)"),
+        ("Dx_CVD", "CVD History (MCQ160B-F)", "HbA1c_Percent", "HbA1c (%)"),
+        ("Dx_CVD", "CVD History (MCQ160B-F)", "Systolic_BP", "Systolic BP (mmHg)"),
+    ]:
+        if out_col not in assignments_df.columns:
+            continue
+        sub_p = assignments_df.dropna(subset=[out_col, bm_col])
+        res_pa = paired_bootstrap_auroc_diff(
+            sub_p[out_col].to_numpy(dtype=int),
+            sub_p["gmm_prob_high_risk"].to_numpy(),
+            sub_p[bm_col].to_numpy(),
+            seed=BASE_SEED,
+        )
+        paired_auc_rows.append(
+            {
+                "outcome": out_label,
+                "model_a": "GMM P(C1 | x)",
+                "model_b": bm_label,
+                **res_pa,
+            }
+        )
+    paired_auc_df = pd.DataFrame(paired_auc_rows)
+    paired_auc_df.to_csv(EVAL_DIR / "test_paired_auroc_vs_single_biomarker.csv", index=False)
+
+    # --------------------------------------------------------------------------
+    # Skewness & k=1 vs k=2 BIC Sensitivity Check (Log-Transformed TG & HbA1c)
+    # --------------------------------------------------------------------------
+    gmm_k1_raw = GaussianMixture(
+        n_components=1, covariance_type="full", reg_covar=1e-5, random_state=BASE_SEED
+    ).fit(X_train)
+
+    tr_log = train_raw[BIOMARKERS].copy()
+    te_log = test_raw[BIOMARKERS].copy()
+    for col_s in ["Triglycerides", "HbA1c_Percent"]:
+        tr_log[col_s] = np.log(tr_log[col_s].to_numpy(dtype=np.float64))
+        te_log[col_s] = np.log(te_log[col_s].to_numpy(dtype=np.float64))
+    log_scaler = StandardScaler().fit(tr_log)
+    X_tr_log = log_scaler.transform(tr_log)
+    X_te_log = log_scaler.transform(te_log)
+
+    gmm_k1_log = GaussianMixture(
+        n_components=1, covariance_type="full", reg_covar=1e-5, random_state=BASE_SEED
+    ).fit(X_tr_log)
+    gmm_k2_log = GaussianMixture(
+        n_components=2, covariance_type="full", n_init=20, reg_covar=1e-5, random_state=BASE_SEED
+    ).fit(X_tr_log)
+    tr_log_lbl = gmm_k2_log.predict(X_tr_log)
+    log_high_idx = (
+        1 if hba1c_train[tr_log_lbl == 1].mean() >= hba1c_train[tr_log_lbl == 0].mean() else 0
+    )
+    te_log_lbl = (gmm_k2_log.predict(X_te_log) == log_high_idx).astype(int)
+    te_log_prob = gmm_k2_log.predict_proba(X_te_log)[:, log_high_idx]
+
+    sub_dm_log = assignments_df["Dx_Diabetes"].notna().to_numpy()
+    log_dm_auc = float(
+        roc_auc_score(assignments_df.loc[sub_dm_log, "Dx_Diabetes"].astype(int), te_log_prob[sub_dm_log])
+    )
+    sub_crp_log = assignments_df["_crp_ge3"].notna().to_numpy()
+    log_crp_auc = float(
+        roc_auc_score(assignments_df.loc[sub_crp_log, "_crp_ge3"].astype(int), te_log_prob[sub_crp_log])
+    )
+
+    skew_sens_df = pd.DataFrame(
+        [
+            {
+                "preprocessing": "Raw Standardized (Primary)",
+                "train_bic_k1": round(float(gmm_k1_raw.bic(X_train)), 2),
+                "train_bic_k2": round(float(gmm_model.bic(X_train)), 2),
+                "train_delta_bic_k1_to_k2": round(float(gmm_k1_raw.bic(X_train) - gmm_model.bic(X_train)), 2),
+                "test_bic_k1": round(float(gmm_k1_raw.bic(X_test)), 2),
+                "test_bic_k2": round(float(gmm_model.bic(X_test)), 2),
+                "test_delta_bic_k1_to_k2": round(float(gmm_k1_raw.bic(X_test) - gmm_model.bic(X_test)), 2),
+                "test_sil_space": round(float(silhouette_score(X_test, labels_gmm)), 4),
+                "test_c1_n": int(labels_gmm.sum()),
+                "ari_with_raw_gmm": 1.0,
+                "ari_with_hba1c_65": round(float(adjusted_rand_score(labels_gmm, test_rules["rule_hba1c_65"])), 4),
+                "auroc_dx_diabetes": round(
+                    float(roc_auc_score(assignments_df.loc[sub_dm_log, "Dx_Diabetes"].astype(int), assignments_df.loc[sub_dm_log, "gmm_prob_high_risk"])),
+                    4,
+                ),
+                "auroc_crp_ge3": round(
+                    float(roc_auc_score(assignments_df.loc[sub_crp_log, "_crp_ge3"].astype(int), assignments_df.loc[sub_crp_log, "gmm_prob_high_risk"])),
+                    4,
+                ),
+            },
+            {
+                "preprocessing": "Log(TG, HbA1c) + Standardized",
+                "train_bic_k1": round(float(gmm_k1_log.bic(X_tr_log)), 2),
+                "train_bic_k2": round(float(gmm_k2_log.bic(X_tr_log)), 2),
+                "train_delta_bic_k1_to_k2": round(float(gmm_k1_log.bic(X_tr_log) - gmm_k2_log.bic(X_tr_log)), 2),
+                "test_bic_k1": round(float(gmm_k1_log.bic(X_te_log)), 2),
+                "test_bic_k2": round(float(gmm_k2_log.bic(X_te_log)), 2),
+                "test_delta_bic_k1_to_k2": round(float(gmm_k1_log.bic(X_te_log) - gmm_k2_log.bic(X_te_log)), 2),
+                "test_sil_space": round(float(silhouette_score(X_te_log, te_log_lbl)), 4),
+                "test_c1_n": int(te_log_lbl.sum()),
+                "ari_with_raw_gmm": round(float(adjusted_rand_score(te_log_lbl, labels_gmm)), 4),
+                "ari_with_hba1c_65": round(float(adjusted_rand_score(te_log_lbl, test_rules["rule_hba1c_65"])), 4),
+                "auroc_dx_diabetes": round(log_dm_auc, 4),
+                "auroc_crp_ge3": round(log_crp_auc, 4),
+            },
+        ]
+    )
+    skew_sens_df.to_csv(EVAL_DIR / "test_log_gmm_skew_sensitivity.csv", index=False)
 
     # --------------------------------------------------------------------------
     # Interpretability & Upgraded Posterior Calibration (with Wilson 95% CIs)
@@ -1286,7 +1493,11 @@ def main() -> None:
     print(demo_logreg_df.to_string(index=False))
     print("\n=== Covariate-Adjusted Unseen Biomarker Regressions ===")
     print(adj_df.to_string(index=False))
-    print("\n=== Truly External Clinical Outcomes (GMM P(C1) AUROC & Sensitivity/Specificity) ===")
+    print("\n=== Paired AUROC: GMM P(C1) vs Single Continuous Biomarkers ===")
+    print(paired_auc_df.to_string(index=False))
+    print("\n=== Skewness & k=1 vs k=2 BIC Sensitivity (Raw vs Log-Transformed TG & HbA1c) ===")
+    print(skew_sens_df.to_string(index=False))
+    print("\n=== Truly External Clinical Outcomes (with Wilson & Woolf 95% CIs) ===")
     print(ext_df.to_string(index=False))
     print("\n=== Medication-Naive Sensitivity (Any_Cardiometabolic_Med == 0) ===")
     print(med_sens_df.to_string(index=False))

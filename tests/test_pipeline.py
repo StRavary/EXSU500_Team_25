@@ -156,6 +156,25 @@ def test_ols_coef_t_test_recovers_slope():
     assert se > 0 and p_val < 1e-20
 
 
+def test_woolf_or_ci_ordering():
+    mod04 = _load_mod("04_evaluate_test_and_disparities.py")
+    or_val, lo, hi = mod04.woolf_or_ci(tp=60, fn=20, tn=80, fp=20)
+    assert lo < or_val < hi
+    assert or_val > 10.0
+
+
+def test_paired_bootstrap_auroc_diff_detects_stronger_predictor():
+    mod04 = _load_mod("04_evaluate_test_and_disparities.py")
+    rng = np.random.default_rng(42)
+    y = np.array([0] * 100 + [1] * 100)
+    score_good = y + rng.normal(0, 0.3, size=200)
+    score_weak = rng.normal(0, 1.0, size=200)
+    res = mod04.paired_bootstrap_auroc_diff(y, score_good, score_weak, n_boot=100, seed=42)
+    assert res["delta_auroc"] > 0.3
+    assert res["delta_ci95_low"] > 0.0
+    assert res["paired_p"] < 0.05
+
+
 def test_cli_help_runs_cleanly():
     res = subprocess.run(
         [sys.executable, "-m", "project_cluster.cli", "--help"],

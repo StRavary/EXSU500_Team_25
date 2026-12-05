@@ -1,25 +1,29 @@
-outcome,predictor,n_valid,prevalence_pct,auroc,auroc_ci95_low,auroc_ci95_high,auprc,auprc_ci95_low,auprc_ci95_high,sensitivity_pct,specificity_pct,odds_ratio
-Doctor-Diagnosed Diabetes (DIQ010),GMM P(C1 | x) [continuous],1054,16.6,0.8657,0.8371,0.8912,0.5972,0.5192,0.6821,,,
-Doctor-Diagnosed Diabetes (DIQ010),GMM (k=2) C1,1054,16.6,,,,,,,63.43,87.26,11.79
-Doctor-Diagnosed Diabetes (DIQ010),k-Means (k=2) C1,1054,16.6,,,,,,,83.43,60.98,7.76
-Doctor-Diagnosed Diabetes (DIQ010),Baseline: NCEP ATP III MetS,1054,16.6,,,,,,,85.71,55.4,7.33
-Doctor-Diagnosed Diabetes (DIQ010),Baseline: HbA1c >= 6.5%,1054,16.6,,,,,,,70.86,96.02,57.51
-Doctor-Diagnosed Diabetes (DIQ010),Baseline: BMI >= 30,1054,16.6,,,,,,,58.86,60.41,2.18
-Doctor-Diagnosed Hypertension (BPQ020),GMM P(C1 | x) [continuous],1054,40.42,0.6404,0.6081,0.6756,0.5243,0.4803,0.5725,,,
-Doctor-Diagnosed Hypertension (BPQ020),GMM (k=2) C1,1054,40.42,,,,,,,30.52,85.19,2.52
-Doctor-Diagnosed Hypertension (BPQ020),k-Means (k=2) C1,1054,40.42,,,,,,,61.5,63.85,2.82
-Doctor-Diagnosed Hypertension (BPQ020),Baseline: NCEP ATP III MetS,1054,40.42,,,,,,,80.52,68.31,8.86
-Doctor-Diagnosed Hypertension (BPQ020),Baseline: HbA1c >= 6.5%,1054,40.42,,,,,,,25.35,91.88,3.82
-Doctor-Diagnosed Hypertension (BPQ020),Baseline: BMI >= 30,1054,40.42,,,,,,,50.7,62.58,1.72
-Cardiovascular Disease History (MCQ160B-F),GMM P(C1 | x) [continuous],1055,12.89,0.6097,0.5533,0.6617,0.1769,0.1426,0.2201,,,
-Cardiovascular Disease History (MCQ160B-F),GMM (k=2) C1,1055,12.89,,,,,,,31.62,80.41,1.91
-Cardiovascular Disease History (MCQ160B-F),k-Means (k=2) C1,1055,12.89,,,,,,,61.03,55.82,1.97
-Cardiovascular Disease History (MCQ160B-F),Baseline: NCEP ATP III MetS,1055,12.89,,,,,,,76.47,52.34,3.53
-Cardiovascular Disease History (MCQ160B-F),Baseline: HbA1c >= 6.5%,1055,12.89,,,,,,,30.15,87.16,2.94
-Cardiovascular Disease History (MCQ160B-F),Baseline: BMI >= 30,1055,12.89,,,,,,,47.79,58.0,1.26
-Elevated Systemic Inflammation (hs-CRP >= 3 mg/L),GMM P(C1 | x) [continuous],1050,37.81,0.7015,0.6706,0.7312,0.5496,0.4986,0.602,,,
-Elevated Systemic Inflammation (hs-CRP >= 3 mg/L),GMM (k=2) C1,1050,37.81,,,,,,,31.99,85.45,2.76
-Elevated Systemic Inflammation (hs-CRP >= 3 mg/L),k-Means (k=2) C1,1050,37.81,,,,,,,70.03,67.99,4.94
-Elevated Systemic Inflammation (hs-CRP >= 3 mg/L),Baseline: NCEP ATP III MetS,1050,37.81,,,,,,,65.74,57.43,2.58
-Elevated Systemic Inflammation (hs-CRP >= 3 mg/L),Baseline: HbA1c >= 6.5%,1050,37.81,,,,,,,21.91,88.97,2.26
-Elevated Systemic Inflammation (hs-CRP >= 3 mg/L),Baseline: BMI >= 30,1050,37.81,,,,,,,68.01,72.74,5.65
+outcome,predictor,threshold,n_valid,prevalence_pct,auroc,auroc_ci95_low,auroc_ci95_high,auprc,auprc_ci95_low,auprc_ci95_high,sensitivity_pct,sens_ci95,specificity_pct,spec_ci95,odds_ratio,or_ci95
+Doctor-Diagnosed Diabetes (DIQ010),GMM P(C1 | x) [continuous],continuous,1054,16.6,0.8657,0.8371,0.8912,0.5972,0.5192,0.6821,,,,,,
+Doctor-Diagnosed Diabetes (DIQ010),Single Biomarker: HbA1c (%) [continuous],continuous,1054,16.6,0.9264,0.9038,0.9485,0.7778,0.7183,0.8372,,,,,,
+Doctor-Diagnosed Diabetes (DIQ010),GMM (k=2) C1,MAP P(C1) >= 0.50,1054,16.6,,,,,,,63.43,"[56.08, 70.20]",87.26,"[84.89, 89.30]",11.79,"[8.19, 16.99]"
+Doctor-Diagnosed Diabetes (DIQ010),k-Means (k=2) C1,Nearest centroid,1054,16.6,,,,,,,83.43,"[77.21, 88.21]",60.98,"[57.71, 64.15]",7.76,"[5.11, 11.78]"
+Doctor-Diagnosed Diabetes (DIQ010),Baseline: NCEP ATP III MetS,>= 3 of 5 criteria,1054,16.6,,,,,,,85.71,"[79.76, 90.13]",55.4,"[52.10, 58.66]",7.33,"[4.72, 11.39]"
+Doctor-Diagnosed Diabetes (DIQ010),Baseline: HbA1c >= 6.5%,HbA1c >= 6.5%,1054,16.6,,,,,,,70.86,"[63.73, 77.08]",96.02,"[94.51, 97.12]",57.51,"[36.05, 91.75]"
+Doctor-Diagnosed Diabetes (DIQ010),Baseline: BMI >= 30,BMI >= 30 kg/m^2,1054,16.6,,,,,,,58.86,"[51.45, 65.88]",60.41,"[57.14, 63.59]",2.18,"[1.57, 3.03]"
+Doctor-Diagnosed Hypertension (BPQ020),GMM P(C1 | x) [continuous],continuous,1054,40.42,0.6404,0.6081,0.6756,0.5243,0.4803,0.5725,,,,,,
+Doctor-Diagnosed Hypertension (BPQ020),Single Biomarker: Systolic BP [continuous],continuous,1054,40.42,0.7198,0.6884,0.7505,0.6539,0.6047,0.7002,,,,,,
+Doctor-Diagnosed Hypertension (BPQ020),GMM (k=2) C1,MAP P(C1) >= 0.50,1054,40.42,,,,,,,30.52,"[26.33, 35.05]",85.19,"[82.20, 87.75]",2.52,"[1.87, 3.41]"
+Doctor-Diagnosed Hypertension (BPQ020),k-Means (k=2) C1,Nearest centroid,1054,40.42,,,,,,,61.5,"[56.80, 66.00]",63.85,"[60.02, 67.52]",2.82,"[2.18, 3.63]"
+Doctor-Diagnosed Hypertension (BPQ020),Baseline: NCEP ATP III MetS,>= 3 of 5 criteria,1054,40.42,,,,,,,80.52,"[76.49, 84.00]",68.31,"[64.57, 71.83]",8.86,"[6.61, 11.86]"
+Doctor-Diagnosed Hypertension (BPQ020),Baseline: HbA1c >= 6.5%,HbA1c >= 6.5%,1054,40.42,,,,,,,25.35,"[21.45, 29.69]",91.88,"[89.48, 93.77]",3.82,"[2.67, 5.47]"
+Doctor-Diagnosed Hypertension (BPQ020),Baseline: BMI >= 30,BMI >= 30 kg/m^2,1054,40.42,,,,,,,50.7,"[45.97, 55.42]",62.58,"[58.73, 66.28]",1.72,"[1.34, 2.20]"
+Cardiovascular Disease History (MCQ160B-F),GMM P(C1 | x) [continuous],continuous,1055,12.89,0.6097,0.5533,0.6617,0.1769,0.1426,0.2201,,,,,,
+Cardiovascular Disease History (MCQ160B-F),Single Biomarker: HbA1c (%) [continuous],continuous,1055,12.89,0.6536,0.6073,0.7056,0.2056,0.1682,0.2627,,,,,,
+Cardiovascular Disease History (MCQ160B-F),GMM (k=2) C1,MAP P(C1) >= 0.50,1055,12.89,,,,,,,31.62,"[24.40, 39.85]",80.41,"[77.72, 82.85]",1.91,"[1.28, 2.83]"
+Cardiovascular Disease History (MCQ160B-F),k-Means (k=2) C1,Nearest centroid,1055,12.89,,,,,,,61.03,"[52.64, 68.82]",55.82,"[52.59, 59.00]",1.97,"[1.37, 2.85]"
+Cardiovascular Disease History (MCQ160B-F),Baseline: NCEP ATP III MetS,>= 3 of 5 criteria,1055,12.89,,,,,,,76.47,"[68.68, 82.81]",52.34,"[49.11, 55.55]",3.53,"[2.33, 5.34]"
+Cardiovascular Disease History (MCQ160B-F),Baseline: HbA1c >= 6.5%,HbA1c >= 6.5%,1055,12.89,,,,,,,30.15,"[23.07, 38.32]",87.16,"[84.84, 89.17]",2.94,"[1.95, 4.44]"
+Cardiovascular Disease History (MCQ160B-F),Baseline: BMI >= 30,BMI >= 30 kg/m^2,1055,12.89,,,,,,,47.79,"[39.58, 56.13]",58.0,"[54.78, 61.15]",1.26,"[0.88, 1.81]"
+Elevated Systemic Inflammation (hs-CRP >= 3 mg/L),GMM P(C1 | x) [continuous],continuous,1050,37.81,0.7015,0.6706,0.7312,0.5496,0.4986,0.602,,,,,,
+Elevated Systemic Inflammation (hs-CRP >= 3 mg/L),Single Biomarker: BMI [continuous],continuous,1050,37.81,0.7664,0.7352,0.7972,0.6861,0.6383,0.7385,,,,,,
+Elevated Systemic Inflammation (hs-CRP >= 3 mg/L),GMM (k=2) C1,MAP P(C1) >= 0.50,1050,37.81,,,,,,,31.99,"[27.59, 36.73]",85.45,"[82.54, 87.95]",2.76,"[2.04, 3.73]"
+Elevated Systemic Inflammation (hs-CRP >= 3 mg/L),k-Means (k=2) C1,Nearest centroid,1050,37.81,,,,,,,70.03,"[65.34, 74.32]",67.99,"[64.32, 71.46]",4.94,"[3.77, 6.48]"
+Elevated Systemic Inflammation (hs-CRP >= 3 mg/L),Baseline: NCEP ATP III MetS,>= 3 of 5 criteria,1050,37.81,,,,,,,65.74,"[60.94, 70.24]",57.43,"[53.60, 61.17]",2.58,"[1.99, 3.35]"
+Elevated Systemic Inflammation (hs-CRP >= 3 mg/L),Baseline: HbA1c >= 6.5%,HbA1c >= 6.5%,1050,37.81,,,,,,,21.91,"[18.12, 26.24]",88.97,"[86.34, 91.15]",2.26,"[1.61, 3.18]"
+Elevated Systemic Inflammation (hs-CRP >= 3 mg/L),Baseline: BMI >= 30,BMI >= 30 kg/m^2,1050,37.81,,,,,,,68.01,"[63.27, 72.41]",72.74,"[69.20, 76.02]",5.65,"[4.31, 7.42]"
