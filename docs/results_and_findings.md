@@ -27,7 +27,26 @@ To avoid artificial clusters induced by whole-table imputation of NHANES eligibi
 * **Declared Leakage-Free Data Splits (Stratified by Age Deciles, `seed=42`, one row per unique participant `SEQN`):**
   * **Training & Validation Partition ($70\%$, $n = 2,460$):** Used exclusively for Z-score `StandardScaler` fitting, cluster label orientation (`C0` vs. `C1`), **5-fold stratified cross-validation (our validation split)**, 100-bootstrap stability, 100-permutation null testing, and fitting the demographics-only confounding logistic regression.
   * **Held-Out Test Partition ($30\%$, $n = 1,055$):** Touched once for locked model evaluation using frozen training scaler parameters and training-derived cluster orientations.
-  * **Cohort Characteristics (Table 1):** `01_prepare_cohort.py` writes `cohort_characteristics_table1.csv`, comparing the analytical cohort, train, test, and the adults excluded for an incomplete biomarker panel, so the effect of complete-case selection can be described in the manuscript.
+  * **Cohort Characteristics (Table 1):** `01_prepare_cohort.py` writes `cohort_characteristics_table1.csv` (copied to `deploy_bundle/`), comparing the analytical cohort, train, test, and the adults excluded for an incomplete biomarker panel:
+
+| Characteristic | Analytical Cohort | Train | Test | Excluded Adults |
+| :--- | :---: | :---: | :---: | :---: |
+| $N$ | 3,515 | 2,460 | 1,055 | 5,717 |
+| Age, years, mean (SD) | 50.8 (17.3) | 50.7 (17.3) | 50.8 (17.3) | 51.4 (17.9) |
+| Female, % | 50.7 | 50.1 | 52.1 | 52.0 |
+| Non-Hispanic Black, % | 25.4 | 25.4 | 25.2 | 27.4 |
+| Mexican American, % | 12.5 | 13.2 | 10.9 | 10.8 |
+| College graduate or above, % | 24.8 | 24.9 | 24.4 | 24.3 |
+| Income-to-poverty ratio, median [IQR] | 2.32 [1.22–4.25] | 2.29 [1.20–4.27] | 2.38 [1.24–4.17] | 2.16 [1.17–4.17] |
+| Income-to-poverty ratio missing, n (%) | 455 (12.9%) | 326 (13.3%) | 129 (12.2%) | 949 (16.6%) |
+| BMI, kg/m², mean (SD) | 29.9 (7.4) | 29.9 (7.4) | 30.1 (7.4) | 30.1 (7.7)* |
+| HbA1c, %, mean (SD) | 5.88 (1.17) | 5.88 (1.15) | 5.89 (1.22) | 5.85 (1.08)* |
+| Systolic BP, mmHg, mean (SD) | 124.0 (19.0) | 123.9 (18.8) | 124.3 (19.6) | 125.6 (19.8)* |
+| Triglycerides, mg/dL, median [IQR] | 89 [60–133] | 89 [60–133] | 89 [61–133] | 92 [61–129]* |
+
+*Among excluded adults with that measurement (e.g., triglycerides available for 419 of 5,717).
+
+    The train/test split is well balanced. Exclusion is driven almost entirely by NHANES design: triglycerides are measured only in the morning fasting subsample, and 5,298 of the 5,717 excluded adults have no triglyceride value. Excluded adults are similar to the cohort in age, sex, education and every available biomarker. They are slightly more often Non-Hispanic Black (27.4% vs 25.4%) and have a lower median income-to-poverty ratio with more missing income (16.6% vs 12.9%), so complete-case selection may slightly under-represent lower-income adults. The `Income_Poverty_Ratio` disparity tests on the held-out test set use the 926 test participants with a recorded ratio.
   * **Unseen External Clinical & Medication Modules:** Merged by `SEQN` from public CDC `P_DIQ`, `P_BPQ`, `P_MCQ`, `P_BMX` (`Waist_cm`), and `P_GLU` (`Fasting_Glucose`) XPT files strictly for held-out validation, NCEP ATP III baseline computation, and medication-naive sensitivity analysis—never used as clustering features.
 
 ---
