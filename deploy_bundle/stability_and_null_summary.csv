@@ -1,4 +1,4 @@
-model_family,boot_jaccard_mean,boot_jaccard_sd,boot_jaccard_q025,boot_jaccard_q975,boot_jaccard_pct_ge75,obs_sil_ambient_6d,null_sil_ambient_mean,null_sil_ambient_sd,perm_p_ambient,obs_bic,null_bic_mean,null_bic_sd,perm_p_bic,obs_loglik,null_loglik_mean,obs_sil_latent,null_sil_latent_mean,null_sil_latent_sd,perm_p_latent
-k-Means,0.8824,0.1357,0.2903,0.9825,94.0,0.179,0.1554,0.0371,0.0396,,,,,,,,,,
-GMM,0.9349,0.0384,0.8433,0.9872,100.0,0.2656,0.2696,0.0109,0.6436,35543.69,37892.87,43.56,0.0099,-7.137,-7.6145,,,,
-Autoencoder,0.3955,0.1169,0.2801,0.6704,1.0,0.1124,0.2617,0.1272,0.9109,,,,,,,0.3367,0.6422,0.1482,0.9802
+model_family,boot_jaccard_mean,boot_jaccard_sd,boot_jaccard_q025,boot_jaccard_q975,boot_jaccard_pct_ge75,boot_jaccard_C1_mean,boot_jaccard_C1_q025,boot_jaccard_C1_pct_ge75,boot_jaccard_C0_mean,boot_jaccard_C0_q025,boot_jaccard_C0_pct_ge75,obs_sil_ambient_6d,null_sil_ambient_mean,null_sil_ambient_sd,perm_p_ambient,obs_bic,null_bic_mean,null_bic_sd,perm_p_bic,obs_loglik,null_loglik_mean,obs_sil_latent,null_sil_latent_mean,null_sil_latent_sd,perm_p_latent
+k-Means,0.8824,0.1357,0.2903,0.9825,94.0,0.8642,0.0089,95.0,0.9006,0.5726,94.0,0.179,0.1554,0.0371,0.0396,,,,,,,,,,
+GMM,0.9349,0.0384,0.8433,0.9872,100.0,0.8964,0.7617,98.0,0.9733,0.9257,100.0,0.2656,0.2696,0.0109,0.6436,35543.69,37892.87,43.56,0.0099,-7.137,-7.6145,,,,
+Autoencoder,0.3955,0.1169,0.2801,0.6704,1.0,0.3348,0.0558,0.0,0.4562,0.0974,2.0,0.1124,0.2617,0.1272,0.9109,,,,,,,0.3367,0.6422,0.1482,0.9802

@@ -5,9 +5,9 @@ scope,model,cluster,unweighted_n,unweighted_pct,weighted_pct,weighted_se_pct,wei
 "Held-Out Test Subset (Approx, n=1,055)",GMM (k=2),1,223,21.14,16.53,1.76,13.08,19.99
 "Held-Out Test Subset (Approx, n=1,055)",Baseline: NCEP ATP III MetS,0,513,48.63,55.12,2.44,50.33,59.91
 "Held-Out Test Subset (Approx, n=1,055)",Baseline: NCEP ATP III MetS,1,542,51.37,44.88,2.44,40.09,49.67
-"Full Fasting Domain (Design-Based, N=3,515)",k-Means (k=2),0,1932,54.96,59.81,1.6,56.69,62.94
-"Full Fasting Domain (Design-Based, N=3,515)",k-Means (k=2),1,1583,45.04,40.19,1.6,37.06,43.31
-"Full Fasting Domain (Design-Based, N=3,515)",GMM (k=2),0,2815,80.09,83.86,1.29,81.34,86.39
-"Full Fasting Domain (Design-Based, N=3,515)",GMM (k=2),1,700,19.91,16.14,1.29,13.61,18.66
-"Full Fasting Domain (Design-Based, N=3,515)",Baseline: NCEP ATP III MetS,0,1827,51.98,56.06,1.51,53.09,59.02
-"Full Fasting Domain (Design-Based, N=3,515)",Baseline: NCEP ATP III MetS,1,1688,48.02,43.94,1.51,40.98,46.91
+"Analytical Cohort (Approx, N=3,515)",k-Means (k=2),0,1932,54.96,59.81,1.6,56.69,62.94
+"Analytical Cohort (Approx, N=3,515)",k-Means (k=2),1,1583,45.04,40.19,1.6,37.06,43.31
+"Analytical Cohort (Approx, N=3,515)",GMM (k=2),0,2815,80.09,83.86,1.29,81.34,86.39
+"Analytical Cohort (Approx, N=3,515)",GMM (k=2),1,700,19.91,16.14,1.29,13.61,18.66
+"Analytical Cohort (Approx, N=3,515)",Baseline: NCEP ATP III MetS,0,1827,51.98,56.06,1.51,53.09,59.02
+"Analytical Cohort (Approx, N=3,515)",Baseline: NCEP ATP III MetS,1,1688,48.02,43.94,1.51,40.98,46.91
