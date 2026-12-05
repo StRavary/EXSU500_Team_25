@@ -7,6 +7,7 @@ for the NHANES 2017–March 2020 cardiometabolic phenotyping study.
 
 from pathlib import Path
 import json
+import warnings
 import joblib
 import numpy as np
 import pandas as pd
@@ -18,6 +19,7 @@ from sklearn.preprocessing import StandardScaler
 # ------------------------------------------------------------------------------
 RANDOM_SEED = 42
 TEST_SIZE = 0.30
+EXPECTED_N_COHORT = 3515  # N reported in the manuscript for the 2017-March 2020 release
 
 DATA_DIR = Path("data")
 RAW_CSV_PATH = DATA_DIR / "Nhanes_Phenotype_Analytical_Matrix.csv"
@@ -192,9 +194,9 @@ def load_and_clean_matrix(csv_path: Path) -> pd.DataFrame:
 
     # Clean non-informative survey responses in Education_Level for downstream testing
     if "Education_Level" in df.columns:
-        df["Education_Level"] = df["Education_Level"].replace(
-            {"Don't Know": np.nan, "Refused": np.nan}
-        )
+        # Case-insensitive: nhanesA labels have used both "Don't Know" and "Don't know"
+        edu_norm = df["Education_Level"].astype("string").str.strip().str.lower()
+        df.loc[edu_norm.isin(["don't know", "refused"]), "Education_Level"] = np.nan
 
     # Attach NHANES survey design variables if not already present in the CSV
     missing_survey_cols = [c for c in SURVEY_DESIGN_COLS if c not in df.columns]
@@ -211,24 +213,104 @@ def load_and_clean_matrix(csv_path: Path) -> pd.DataFrame:
     return df
 
 
-def filter_analytical_cohort(df: pd.DataFrame) -> pd.DataFrame:
-    """Restrict to adults >= 20 years with complete fasting panel across the 6 biomarkers."""
+def filter_analytical_cohort(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Restrict to adults >= 20 years with complete fasting panel across the 6 biomarkers.
+    Returns (cohort, excluded_adults) so the complete-case selection can be described.
+    """
     n_total = len(df)
     adults = df[df["Age_Years"] >= 20].copy()
     n_adults = len(adults)
 
-    cohort = adults.dropna(subset=BIOMARKERS).reset_index(drop=True)
+    complete_mask = adults[BIOMARKERS].notna().all(axis=1)
+    cohort = adults[complete_mask].reset_index(drop=True)
+    excluded = adults[~complete_mask].reset_index(drop=True)
     n_final = len(cohort)
 
     print(f"Total NHANES participants loaded:          {n_total:,}")
     print(f"Adults aged >= 20 years:                   {n_adults:,}")
     print(f"Complete-case 6-biomarker cohort (N):      {n_final:,}")
+    print(f"Adults excluded (incomplete panel):        {len(excluded):,}")
 
-    assert n_final == 3515, f"Expected N=3,515 complete cases, got {n_final}"
-    return cohort
+    if n_final != EXPECTED_N_COHORT:
+        warnings.warn(
+            f"Complete-case cohort has N={n_final:,}, not the N={EXPECTED_N_COHORT:,} reported "
+            "in the manuscript. The NHANES source files or nhanesA version may have changed; "
+            "downstream numbers will differ from the published tables.",
+            stacklevel=2,
+        )
+
+    # Fasting-subsample check: triglycerides are measured only in the morning fasting
+    # subsample, and WTSAFPRP is the weight for that subsample. A missing or zero weight
+    # means the participant cannot contribute to the survey-weighted estimates.
+    if "WTSAFPRP" in cohort.columns:
+        w = cohort["WTSAFPRP"]
+        n_missing_w = int(w.isna().sum())
+        n_zero_w = int((w == 0).sum())
+        print(f"Cohort with missing fasting weight:        {n_missing_w:,}")
+        print(f"Cohort with zero fasting weight:           {n_zero_w:,}")
+        if n_missing_w + n_zero_w > 0:
+            warnings.warn(
+                f"{n_missing_w + n_zero_w} cohort participants have a missing or zero WTSAFPRP "
+                "fasting weight. They are kept in the unweighted analyses but contribute nothing "
+                "to the survey-weighted estimates.",
+                stacklevel=2,
+            )
+
+    return cohort, excluded
 
 
-def partition_and_scale(cohort: pd.DataFrame) -> None:
+def summarise_characteristics(groups: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """
+    Descriptive Table 1: continuous variables as mean (SD) and median [IQR] with missing counts,
+    categorical variables as n (%) of non-missing. Aggregate-only; no participant-level rows.
+    """
+    continuous = ["Age_Years", "Income_Poverty_Ratio"] + BIOMARKERS + SECONDARY_CLINICAL
+    categorical = ["Gender", "Race_Ethnicity", "Education_Level"]
+    rows = []
+    for name, g in groups.items():
+        rows.append({"group": name, "variable": "N", "level": "", "value": f"{len(g):,}"})
+        for var in continuous:
+            if var not in g.columns:
+                continue
+            x = g[var].dropna()
+            n_miss = int(g[var].isna().sum())
+            if len(x) == 0:
+                val = f"all missing (n={n_miss:,})"
+            else:
+                val = (
+                    f"{x.mean():.2f} ({x.std():.2f}); median {x.median():.2f} "
+                    f"[{x.quantile(0.25):.2f}-{x.quantile(0.75):.2f}]; missing n={n_miss:,}"
+                )
+            rows.append(
+                {
+                    "group": name,
+                    "variable": var,
+                    "level": "mean (SD); median [IQR]",
+                    "value": val,
+                }
+            )
+        for var in categorical:
+            if var not in g.columns:
+                continue
+            counts = g[var].value_counts(dropna=True)
+            total = int(counts.sum())
+            for level, n in counts.items():
+                rows.append(
+                    {
+                        "group": name,
+                        "variable": var,
+                        "level": str(level),
+                        "value": f"{int(n):,} ({n / total * 100.0:.1f}%)" if total else "0",
+                    }
+                )
+    long_df = pd.DataFrame(rows)
+    return long_df.pivot_table(
+        index=["variable", "level"], columns="group", values="value", aggfunc="first"
+    ).reset_index()
+
+
+def partition_and_scale(cohort: pd.DataFrame, excluded: pd.DataFrame | None = None) -> None:
     """Perform stratified 70/30 split by age decile and fit StandardScaler on train only."""
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -268,6 +350,19 @@ def partition_and_scale(cohort: pd.DataFrame) -> None:
     # Persist fitted scaler and split manifest
     joblib.dump(scaler, ARTIFACTS_DIR / "biomarker_scaler.joblib")
 
+    # Table 1: cohort characteristics for the manuscript (train vs test, and the
+    # adults dropped by complete-case selection, to show what that selection did)
+    groups = {
+        "1_Analytical cohort": cohort,
+        "2_Train": train_df,
+        "3_Test": test_df,
+    }
+    if excluded is not None and len(excluded) > 0:
+        groups["4_Excluded adults (incomplete panel)"] = excluded
+    table1 = summarise_characteristics(groups)
+    table1.to_csv(ARTIFACTS_DIR / "cohort_characteristics_table1.csv", index=False)
+    print(f"Saved cohort characteristics (Table 1) to {ARTIFACTS_DIR / 'cohort_characteristics_table1.csv'}")
+
     manifest = {
         "random_seed": RANDOM_SEED,
         "test_size": TEST_SIZE,
@@ -298,8 +393,8 @@ def partition_and_scale(cohort: pd.DataFrame) -> None:
 
 def main() -> None:
     df = load_and_clean_matrix(RAW_CSV_PATH)
-    cohort = filter_analytical_cohort(df)
-    partition_and_scale(cohort)
+    cohort, excluded = filter_analytical_cohort(df)
+    partition_and_scale(cohort, excluded)
 
 
 if __name__ == "__main__":

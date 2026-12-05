@@ -1,7 +1,10 @@
 """
 03_stability_and_null.py
 Training-set (n = 2,460) robustness and statistical validity benchmarks:
-  1. 100-iteration bootstrap cluster stability (Hungarian-matched Jaccard similarity)
+  1. 100-iteration bootstrap cluster stability (Hungarian-matched Jaccard similarity),
+     reported both as the mean across clusters and per cluster (high-risk C1 vs low-risk C0),
+     because Hennig (2007) assesses stability cluster-wise and a small high-risk cluster
+     can be unstable even when the mean looks stable
   2. 100-iteration column-wise permutation null baseline (empirical p-values)
   3. Multi-seed initialization consistency (pairwise ARI across 5 Autoencoder seeds)
 """
@@ -135,8 +138,16 @@ def main() -> None:
     STABILITY_DIR.mkdir(parents=True, exist_ok=True)
 
     train_scaled = pd.read_parquet(PREPARED_DIR / "train_scaled.parquet")
+    train_raw = pd.read_parquet(PREPARED_DIR / "train_raw.parquet")
     X_train = train_scaled[BIOMARKERS].to_numpy(dtype=np.float64)
+    hba1c_train = train_raw["HbA1c_Percent"].to_numpy(dtype=np.float64)
     n_samples, n_features = X_train.shape
+
+    def high_risk_index(ref_labels: np.ndarray) -> int:
+        """Training-only orientation: the cluster with higher mean HbA1c is C1 (high risk)."""
+        return int(
+            hba1c_train[ref_labels == 1].mean() >= hba1c_train[ref_labels == 0].mean()
+        )
 
     with open(TUNING_DIR / "selected_models.json", "r", encoding="utf-8") as f:
         selected = json.load(f)
@@ -204,6 +215,23 @@ def main() -> None:
 
     k_km = selected["k-Means"]["k"]
     k_gmm = selected["GMM"]["k"]
+    high_idx = {
+        "k-Means": high_risk_index(ref_labels_km),
+        "GMM": high_risk_index(ref_labels_gmm),
+        "Autoencoder": high_risk_index(ref_labels_ae),
+    }
+
+    def jaccard_record(family: str, b: int, mean_j: float, per_c: list[float]) -> dict:
+        # linear_sum_assignment returns rows in reference-label order, so per_c[i]
+        # is the Jaccard of reference cluster i with its matched bootstrap cluster
+        hi = high_idx[family]
+        return {
+            "model_family": family,
+            "bootstrap_iter": b,
+            "mean_jaccard": mean_j,
+            "jaccard_C1_high_risk": per_c[hi],
+            "jaccard_C0_low_risk": per_c[1 - hi],
+        }
 
     for b in range(1, N_BOOTSTRAP + 1):
         boot_idx = rng.choice(n_samples, size=n_samples, replace=True)
@@ -211,26 +239,20 @@ def main() -> None:
 
         # k-Means bootstrap
         lbl_km, _, _ = fit_predict_kmeans(X_boot, k=k_km, seed=BASE_SEED + b)
-        j_km, _ = hungarian_jaccard(ref_labels_km[boot_idx], lbl_km, k=k_km)
-        boot_records.append(
-            {"model_family": "k-Means", "bootstrap_iter": b, "mean_jaccard": j_km}
-        )
+        j_km, pc_km = hungarian_jaccard(ref_labels_km[boot_idx], lbl_km, k=k_km)
+        boot_records.append(jaccard_record("k-Means", b, j_km, pc_km))
 
         # GMM bootstrap
         lbl_gmm, _, _, _, _ = fit_predict_gmm(X_boot, k=k_gmm, seed=BASE_SEED + b)
-        j_gmm, _ = hungarian_jaccard(ref_labels_gmm[boot_idx], lbl_gmm, k=k_gmm)
-        boot_records.append(
-            {"model_family": "GMM", "bootstrap_iter": b, "mean_jaccard": j_gmm}
-        )
+        j_gmm, pc_gmm = hungarian_jaccard(ref_labels_gmm[boot_idx], lbl_gmm, k=k_gmm)
+        boot_records.append(jaccard_record("GMM", b, j_gmm, pc_gmm))
 
         # Autoencoder bootstrap
         lbl_ae, _, _, _ = fit_predict_ae(
             X_boot, k=k_ae, bottleneck_dim=b_dim, seed=BASE_SEED + b, epochs=100
         )
-        j_ae, _ = hungarian_jaccard(ref_labels_ae[boot_idx], lbl_ae, k=k_ae)
-        boot_records.append(
-            {"model_family": "Autoencoder", "bootstrap_iter": b, "mean_jaccard": j_ae}
-        )
+        j_ae, pc_ae = hungarian_jaccard(ref_labels_ae[boot_idx], lbl_ae, k=k_ae)
+        boot_records.append(jaccard_record("Autoencoder", b, j_ae, pc_ae))
 
         if b % 25 == 0:
             print(f"  Completed {b}/{N_BOOTSTRAP} bootstrap iterations")
@@ -303,7 +325,10 @@ def main() -> None:
     }
 
     for family in ["k-Means", "GMM", "Autoencoder"]:
-        b_vals = boot_df[boot_df["model_family"] == family]["mean_jaccard"]
+        fam_boot = boot_df[boot_df["model_family"] == family]
+        b_vals = fam_boot["mean_jaccard"]
+        b_c1 = fam_boot["jaccard_C1_high_risk"]
+        b_c0 = fam_boot["jaccard_C0_low_risk"]
         n_sub = null_df[null_df["model_family"] == family]
         obs_amb, obs_lat = obs_map[family]
 
@@ -346,6 +371,12 @@ def main() -> None:
                 "boot_jaccard_q025": round(float(b_vals.quantile(0.025)), 4),
                 "boot_jaccard_q975": round(float(b_vals.quantile(0.975)), 4),
                 "boot_jaccard_pct_ge75": round(float((b_vals >= 0.75).mean() * 100.0), 1),
+                "boot_jaccard_C1_mean": round(float(b_c1.mean()), 4),
+                "boot_jaccard_C1_q025": round(float(b_c1.quantile(0.025)), 4),
+                "boot_jaccard_C1_pct_ge75": round(float((b_c1 >= 0.75).mean() * 100.0), 1),
+                "boot_jaccard_C0_mean": round(float(b_c0.mean()), 4),
+                "boot_jaccard_C0_q025": round(float(b_c0.quantile(0.025)), 4),
+                "boot_jaccard_C0_pct_ge75": round(float((b_c0 >= 0.75).mean() * 100.0), 1),
                 "obs_sil_ambient_6d": round(obs_amb, 4),
                 "null_sil_ambient_mean": round(float(null_amb.mean()), 4),
                 "null_sil_ambient_sd": round(float(null_amb.std()), 4),

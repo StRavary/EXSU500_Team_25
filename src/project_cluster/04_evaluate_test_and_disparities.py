@@ -250,10 +250,27 @@ def compute_clinical_rule_baselines(df: pd.DataFrame) -> dict[str, np.ndarray]:
     mets_count = c1.astype(int) + c2.astype(int) + c3.astype(int) + c4.astype(int) + c5.astype(int)
     rule_atp3 = (mets_count >= 3).astype(int)
 
+    # Measurement-only ATP III variant (sensitivity): the guideline counts BP, lipid and
+    # diabetes medication as meeting a criterion, but NHANES only asks about BP/diabetes
+    # medication after a "yes" to the diagnosis question. Using medication therefore partly
+    # encodes the BPQ020 / DIQ010 outcomes into the rule. This variant drops the medication
+    # terms so its external-outcome comparison is not circular by construction.
+    c2_m = df["Triglycerides"].to_numpy() >= 150.0
+    c4_m = (df["Systolic_BP"].to_numpy() >= 130.0) | (df["Diastolic_BP"].to_numpy() >= 85.0)
+    if "Fasting_Glucose" in df.columns:
+        c5_m = np.where(
+            np.isfinite(glu), glu >= 100.0, df["HbA1c_Percent"].to_numpy() >= 5.7
+        )
+    else:
+        c5_m = df["HbA1c_Percent"].to_numpy() >= 5.7
+    count_m = c1.astype(int) + c2_m.astype(int) + c3.astype(int) + c4_m.astype(int) + c5_m.astype(int)
+    rule_atp3_meas = (count_m >= 3).astype(int)
+
     return {
         "rule_hba1c_65": rule_hba1c,
         "rule_bmi_30": rule_bmi,
         "rule_atp3_mets": rule_atp3,
+        "rule_atp3_measurement_only": rule_atp3_meas,
     }
 
 
@@ -591,7 +608,14 @@ def survey_weighted_proportions(
     strata_col: str = "SDMVSTRA",
     psu_col: str = "SDMVPSU",
 ) -> pd.DataFrame:
-    """Compute NHANES fasting-weight prevalence per cluster with Taylor linearized SE."""
+    """
+    Compute NHANES fasting-weight prevalence per cluster with Taylor linearized SE.
+
+    Approximation note: variance is estimated from the rows passed in (the analytical
+    cohort or the test subset), not by full-sample domain estimation over every NHANES
+    participant, and WTSAFPRP is not re-adjusted for complete-case exclusion. Estimates
+    are therefore labelled approximate.
+    """
     sub = df.dropna(subset=[cluster_col, weight_col, strata_col, psu_col]).copy()
     total_w = sub[weight_col].sum()
     clusters = sorted(sub[cluster_col].unique())
@@ -684,6 +708,10 @@ def export_deploy_bundle(
         (EVAL_DIR / "test_kmeans_feature_importance.csv", DEPLOY_DIR / "test_kmeans_feature_importance.csv"),
         (EVAL_DIR / "test_gmm_posterior_calibration.csv", DEPLOY_DIR / "test_gmm_posterior_calibration.csv"),
     ]
+    if (PREPARED_DIR / "cohort_characteristics_table1.csv").exists():
+        files_to_copy.append(
+            (PREPARED_DIR / "cohort_characteristics_table1.csv", DEPLOY_DIR / "cohort_characteristics_table1.csv")
+        )
     if (STABILITY_DIR / "stability_and_null_summary.csv").exists():
         files_to_copy.append(
             (STABILITY_DIR / "stability_and_null_summary.csv", DEPLOY_DIR / "stability_and_null_summary.csv")
@@ -803,6 +831,7 @@ def main() -> None:
     assignments_df["baseline_hba1c_65"] = test_rules["rule_hba1c_65"]
     assignments_df["baseline_bmi_30"] = test_rules["rule_bmi_30"]
     assignments_df["baseline_atp3_mets"] = test_rules["rule_atp3_mets"]
+    assignments_df["baseline_atp3_meas_only"] = test_rules["rule_atp3_measurement_only"]
     assignments_df.to_parquet(
         EVAL_DIR / "test_set_cluster_assignments.parquet", index=False
     )
@@ -1111,6 +1140,11 @@ def main() -> None:
             ("GMM (k=2) C1", "cluster_gmm", "MAP P(C1) >= 0.50"),
             ("k-Means (k=2) C1", "cluster_kmeans", "Nearest centroid"),
             ("Baseline: NCEP ATP III MetS", "baseline_atp3_mets", ">= 3 of 5 criteria"),
+            (
+                "Baseline: ATP III MetS (measurement-only, no medication terms)",
+                "baseline_atp3_meas_only",
+                ">= 3 of 5 measured criteria",
+            ),
             ("Baseline: HbA1c >= 6.5%", "baseline_hba1c_65", "HbA1c >= 6.5%"),
             ("Baseline: BMI >= 30", "baseline_bmi_30", "BMI >= 30 kg/m^2"),
         ]:
@@ -1180,6 +1214,10 @@ def main() -> None:
 
     # --------------------------------------------------------------------------
     # Skewness & k=1 vs k=2 BIC Sensitivity Check (Log-Transformed TG & HbA1c)
+    # POST HOC sensitivity analysis, added after the primary results were known.
+    # The primary model stays the raw-standardized GMM selected on training CV;
+    # the log-GMM's test AUROCs must not be used to switch the primary model,
+    # because that would be model selection on the test set.
     # --------------------------------------------------------------------------
     gmm_k1_raw = GaussianMixture(
         n_components=1, covariance_type="full", reg_covar=1e-5, random_state=BASE_SEED
@@ -1435,7 +1473,7 @@ def main() -> None:
     weighted_strata_list = []
     for scope_label, src_df in [
         ("Held-Out Test Subset (Approx, n=1,055)", assignments_df),
-        ("Full Fasting Domain (Design-Based, N=3,515)", full_raw),
+        ("Analytical Cohort (Approx, N=3,515)", full_raw),
     ]:
         for model_name, col_name in [
             ("k-Means (k=2)", "cluster_kmeans"),
@@ -1501,7 +1539,7 @@ def main() -> None:
     print(ext_df.to_string(index=False))
     print("\n=== Medication-Naive Sensitivity (Any_Cardiometabolic_Med == 0) ===")
     print(med_sens_df.to_string(index=False))
-    print("\n=== Survey-Weighted Prevalence (Test Subset vs Full Fasting Domain) ===")
+    print("\n=== Survey-Weighted Prevalence, Approximate (Test Subset vs Analytical Cohort) ===")
     print(w_prev_df[w_prev_df["cluster"] == 1].to_string(index=False))
 
 
