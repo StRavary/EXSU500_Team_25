@@ -28,7 +28,7 @@
 
 ## 2. CRediT Author Contribution Statement
 
-* **Krisen Jean Julien (Data Lead & Presentation Coordinator):** Conceptualization, Data Curation, Software (`src/data_curation_pipeline.R`), Validation (`metadata_data_curation_manifest.txt`), Project Administration (Presentation Planning & Scheduling), Writing – Original Draft (Data Engineering Summary).
+* **Krisen Jean Julien (Data Lead & Presentation Coordinator):** Conceptualization, Data Curation, Software (`src/data_curation_pipeline.R`), Validation (`metadata_data_curation_manifest.txt`), Project Administration (Presentation Planning & Scheduling), Video Production (Presentation Slides, Script Draft, Video Editing), Writing – Original Draft (Data Engineering Summary), Writing – Review & Editing.
 * **Steven Ravary (Modelling Lead & Interface Lead):** Methodology (Leakage-Free Partitioning, 5-Fold CV, Baselines, Stability, Interpretability & Disparity Protocol), Software (`src/project_cluster/*.py`, CLI packaging, Interactive Streamlit Prototype), Formal Analysis (Clinical Baselines, k-Means, GMM, Autoencoder Benchmarking), Visualization, Deployment, Writing – Review & Editing.
 * **Saada Hussein (Co-Writing Lead):** Project Administration, Investigation (Literature Synthesis), Writing – Original Draft & IEEE Manuscript Assembly, Writing – Review & Editing.
 * **Fatemeh Bahmani (Co-Writing Lead):** Project Administration, Investigation (Literature Synthesis), Writing – Original Draft & IEEE Manuscript Assembly, Writing – Review & Editing.
