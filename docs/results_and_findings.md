@@ -3,6 +3,8 @@
 **Project Repository:** [https://github.com/StRavary/EXSU500_Team_25](https://github.com/StRavary/EXSU500_Team_25)  
 **Live Interactive Interface:** [https://exsu500team25-dmkku34sq7qrvjrhb6iazc.streamlit.app/](https://exsu500team25-dmkku34sq7qrvjrhb6iazc.streamlit.app/)  
 **Dataset:** CDC NHANES (2017–March 2020 Pre-Pandemic Cycle)  
+**Data Curation:** R 4.6.1 with `nhanesA` 1.4.1 (`src/data_curation_pipeline.R`; methodology and author documentation in `Team_Contributions/Data_Curation/`)  
+**Analysis Environment:** Python with scikit-learn 1.9.1, PyTorch 2.15.0 (CPU), pandas 3.1.2, Matplotlib 3.11.2 and Streamlit 1.67.0; every package version is locked in `uv.lock`  
 **Course:** EXSU 500: Fundamentals of Artificial Intelligence in Medicine (Fall 2026, McGill University)
 
 ---

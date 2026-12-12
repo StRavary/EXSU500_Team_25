@@ -28,18 +28,18 @@
 
 ## 2. CRediT Author Contribution Statement
 
-* **Krisen Jean Julien (Data Lead & Presentation Coordinator):** Conceptualization, Data Curation, Software (`src/data_curation_pipeline.R`), Validation (`metadata_data_curation_manifest.txt`), Project Administration (Presentation Planning & Scheduling), Video Production (Presentation Slides, Script Draft, Video Editing), Writing – Original Draft (Data Engineering Summary), Writing – Review & Editing.
+* **Krisen Jean Julien (Data Lead & Presentation Coordinator):** Conceptualization, Data Curation, Software (`src/data_curation_pipeline.R`), Validation (`metadata_data_curation_manifest.txt`), Project Administration (Presentation Planning & Scheduling), Video Production (Presentation Slides, Script Draft, Video Editing), Writing – Original Draft (Data Engineering Summary, `Team_Contributions/Data_Curation/`), Writing – Review & Editing.
 * **Steven Ravary (Modelling Lead & Interface Lead):** Methodology (Leakage-Free Partitioning, 5-Fold CV, Baselines, Stability, Interpretability & Disparity Protocol), Software (`src/project_cluster/*.py`, CLI packaging, Interactive Streamlit Prototype), Formal Analysis (Clinical Baselines, k-Means, GMM, Autoencoder Benchmarking), Visualization, Deployment, Writing – Review & Editing.
 * **Saada Hussein (Co-Writing Lead):** Project Administration, Investigation (Literature Synthesis), Writing – Original Draft & IEEE Manuscript Assembly, Writing – Review & Editing.
 * **Fatemeh Bahmani (Co-Writing Lead):** Project Administration, Investigation (Literature Synthesis), Writing – Original Draft & IEEE Manuscript Assembly, Writing – Review & Editing.
 
-*Repository Commit Attribution Note:* During initial technical prototyping and pipeline integration, code authored across the team—including Krisen Jean Julien's R data curation script (`src/data_curation_pipeline.R`) and validation manifest (`metadata_data_curation_manifest.txt`)—was consolidated and committed from Steven Ravary's GitHub account; subsequent manuscript, presentation, and documentation updates are committed directly under each author's account without rewriting historical commits.
+*Repository Commit Attribution Note:* During initial technical prototyping and pipeline integration, code authored across the team—including Krisen Jean Julien's R data curation script (`src/data_curation_pipeline.R`) and validation manifest (`metadata_data_curation_manifest.txt`)—was consolidated and committed from Steven Ravary's GitHub account. Historical commits were not rewritten. Krisen Jean Julien has since committed his curation deliverables (the R script, manifest, README and Data Engineering Methodology Summary in `Team_Contributions/Data_Curation/`) and his CRediT update under his own account; `src/data_curation_pipeline.R` remains the copy the pipeline instructions run, and differs from his only in two comment lines. Per the instructor's guidance, not every member was required to commit to the repository; Saada Hussein and Fatemeh Bahmani's manuscript work was done outside it.
 
 ---
 
 ## 3. Generative AI Disclosure Statement
 
-In compliance with McGill University and EXSU 500 academic integrity policies, generative AI tools (**Google Gemini** and **Anthropic Claude**) were used during software development, methodological auditing, and technical documentation preparation: Google Gemini assisted with code scaffolding, environment/Git debugging, CDC NHANES schema mapping, Streamlit UI implementation, and figure/documentation formatting; Anthropic Claude was used for critical peer review of statistical methodology, baseline selection, and manuscript framing. All data curation scripts, statistical formulas, neural network architectures, cross-validation runs, sensitivity checks, and empirical outputs were independently executed, verified, and audited locally by the authors, who retain full responsibility for all scientific claims, citations, and code in this repository.
+In compliance with McGill University and EXSU 500 academic integrity policies, generative AI tools (**Google Gemini** and **Anthropic Claude**) were used during software development, methodological auditing, and technical documentation preparation: Google Gemini assisted with code scaffolding, environment/Git debugging, CDC NHANES schema mapping, Streamlit UI implementation, and figure/documentation formatting; Anthropic Claude was used for critical peer review of statistical methodology, baseline selection, and manuscript framing, and drafted code and documentation revisions submitted as pull requests #1–#3 (marked `Co-Authored-By: Claude` in the commit history), which the authors reviewed, re-ran locally and merged. For the R data-curation script specifically, Google Gemini 1.5 Pro mapped CDC variable codes to descriptive headers, helped debug table merges, wrote the eGFR and blood-pressure code and drafted the metadata profiling, and Anthropic Claude (Sonnet 5.5) reviewed the script; see `Team_Contributions/Data_Curation/README_data_curation.md`. All data curation scripts, statistical formulas, neural network architectures, cross-validation runs, sensitivity checks, and empirical outputs were independently executed, verified, and audited locally by the authors, who retain full responsibility for all scientific claims, citations, and code in this repository.
 
 ---
 
@@ -52,7 +52,7 @@ This codebase is distributed under the **MIT License** (see [`LICENSE`](LICENSE)
 ## 5. Reproducing the End-to-End Pipeline
 
 ### Prerequisites
-* **R Environment:** R $\ge 4.4$ with package `nhanesA` (v1.4.1 logged in `metadata_data_curation_manifest.txt`).
+* **R Environment:** R $\ge 4.4$ with package `nhanesA`; the reported curation run used R 4.6.1 and `nhanesA` 1.4.1 (logged in `metadata_data_curation_manifest.txt`).
 * **Python Environment:** Python $\ge 3.11$ with [`uv`](https://docs.astral.sh/uv/) (recommended) or `venv` + `pip`.
 
 ### Step 1: Clone the Repository
